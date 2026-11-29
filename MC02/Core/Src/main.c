@@ -21,6 +21,7 @@
 #include "FreeRTOS.h"
 #include "cmsis_os2.h"
 #include "dma.h"
+#include "drv_usart.h"
 #include "fdcan.h"
 #include "spi.h"
 #include "tim.h"
@@ -33,6 +34,7 @@
 #include "bsp_ws2812.h"
 #include "bsp_dwt.h"
 #include "dvc_yis320.h"
+#include "visual_unpack.h"
 /* USER CODE END Includes */
 
 /* Private typedef -----------------------------------------------------------*/
@@ -123,7 +125,8 @@ int main(void)
   DWT_Init(SystemCoreClock / 1000000U);
   
   IMU_init();
-  IMU_RxStart();
+ 
+  Visual_Data_Init();
   /* USER CODE END 2 */
 
   /* Init scheduler */

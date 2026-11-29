@@ -1,5 +1,6 @@
 #include "Tower_action.h"
 #include "Tower_control.h"
+#include "cmsis_os2.h"
 
 
 /**
@@ -76,7 +77,6 @@ uint8_t Tower_Action_IsFinished(void)
 {
     return (current_step == ACTION_STEP_FINISHED);
 }
-
 /* 周期执行动作 */
 void Tower_Action_Run(void)
 {
@@ -91,6 +91,12 @@ void Tower_Action_Run(void)
             current_step = ACTION_STEP_FINISHED;
             break;
 
+        case TOWER_ACTION_MOVE:
+            /* 行驶姿态 */
+            Tower_Move_Posture();
+            current_step = ACTION_STEP_FINISHED;
+            break;
+
         case TOWER_ACTION_IDENTIFY:
             /* 识别姿态 */
             Tower_Identify_Posture();
@@ -99,7 +105,6 @@ void Tower_Action_Run(void)
 
         case TOWER_ACTION_GRAB_GROUND:
             /* 地面抓取姿态 */
-            Tower_Target_Update(30, 30, 80);
             current_step = ACTION_STEP_FINISHED;
             break;
 
@@ -111,8 +116,6 @@ void Tower_Action_Run(void)
             break;
     }
 }
-
-
 
 
 
@@ -128,7 +131,25 @@ void Tower_Action_Run(void)
     /* 塔吊机构回到复位位置 */
     Tower_Target_Update(0, 140, 5);
     osDelay(1000);  // 等待机构移动到位
+
 }
+
+
+/**
+ * @brief 塔吊行驶姿态
+ * @note 降低重心，收回伸缩机构，固定夹爪
+ */
+void Tower_Move_Posture(void)
+{
+    /* 夹爪保持安全状态 */
+    Tower_Claw_on();
+
+    /* 塔吊机构调整至行驶位置 */
+    Tower_Target_Update(-125, 140, 45);
+
+    osDelay(1000);
+}
+
 
 
 

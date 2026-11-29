@@ -8,6 +8,7 @@ typedef enum
 {
     TOWER_ACTION_IDLE = 0,
     TOWER_ACTION_RESET,
+    TOWER_ACTION_MOVE,
     TOWER_ACTION_IDENTIFY,
     TOWER_ACTION_GRAB_GROUND,
     TOWER_ACTION_PUT_GROUND
@@ -45,6 +46,7 @@ void Tower_Claw_off(void);
 
 void Tower_Reset_Posture(void);
 void Tower_Identify_Posture(void);
+void Tower_Move_Posture(void);
 /* 地面抓取物料 */
 void Tower_Grab_Ground(uint8_t position);
 

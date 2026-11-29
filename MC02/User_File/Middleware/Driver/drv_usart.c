@@ -1,76 +1,187 @@
+
 #include "drv_usart.h"
 #include "dvc_yis320.h"
-#include <stdio.h>
-#include <stdarg.h>
-#include <stdlib.h>
+#include "dvc_hmi.h"
 
-//----------------------BSP_UART----------------------//
+
+
+/* =========================================================
+ * UART 打印
+ * ========================================================= */
+
 #ifdef HAL_UART_MODULE_ENABLED
-char UART_TxBuf[128]={0};
-// 串口打印 UART_Print("123456\r\n");格式需要加\r
+
+char UART_TxBuf[128] = {0};
+
 int UART_Print(char *fmt, ...)
 {
     int ret;
+
     va_list ap;
     va_start(ap, fmt);
-    ret = vsprintf(UART_TxBuf, fmt, ap);
+    ret = vsnprintf(UART_TxBuf, sizeof(UART_TxBuf), fmt, ap);
     va_end(ap);
+
     if (ret > 0)
     {
-        HAL_UART_Transmit(&PRINT_UART, (uint8_t *)UART_TxBuf, ret, HAL_MAX_DELAY);
+        if (ret >= (int)sizeof(UART_TxBuf))
+        {
+            ret = sizeof(UART_TxBuf) - 1;
+        }
+
+        HAL_UART_Transmit(&PRINT_UART,
+                          (uint8_t *)UART_TxBuf,
+                          (uint16_t)ret,
+                          HAL_MAX_DELAY);
     }
+
     return ret;
 }
-#endif /* HAL_UART_MODULE_ENABLED */
 
-//--------------------------------------------------------------------------------------------------------------------
-// UART Interrupt
-#ifdef HAL_UART_MODULE_ENABLED
+/* =========================================================
+ * UART DMA 注册管理
+ * ========================================================= */
 
-static uint8_t UART_DMA_Function_Count = 0;           // DMA函数数量
-static UART_DMA_Interrupt_t *UART_DMA_ItSource_Array; // UART中断回调函数结构体数组指针
+#define UART_DMA_MAX_SOURCE  6U
+
+static uint8_t UART_DMA_Function_Count = 0U;
+
+static UART_DMA_Interrupt_t UART_DMA_ItSource_Array[UART_DMA_MAX_SOURCE];
 
 /**
- * 联接UART DMA和中断回调函数
- * 应输入UART源, 回调函数个数以及回调函数的地址
- * 联接后自动开启DMA
+ * @brief 注册 UART DMA 接收源并启动 ReceiveToIdle DMA
  */
-void AttachInterrupt_UART_DMA(UART_HandleTypeDef *huart, uint8_t *pData, uint16_t RxBuf_Size,void (*UART_Callback)(uint8_t *pData, uint16_t size))
+void AttachInterrupt_UART_DMA(
+    UART_HandleTypeDef *huart,
+    uint8_t *pData,
+    uint16_t RxBuf_Size,
+    void (*UART_Callback)(uint8_t *pData, uint16_t size))
 {
-    UART_DMA_ItSource_Array = (UART_DMA_Interrupt_t *)realloc(UART_DMA_ItSource_Array, (UART_DMA_Function_Count + 1) * sizeof(UART_DMA_Interrupt_t));
-    UART_DMA_ItSource_Array[UART_DMA_Function_Count].huart = huart;
-    UART_DMA_ItSource_Array[UART_DMA_Function_Count].UART_RxBuf = pData;
-    UART_DMA_ItSource_Array[UART_DMA_Function_Count].UART_RxBuf_Size = RxBuf_Size;
-    UART_DMA_ItSource_Array[UART_DMA_Function_Count].UART_Callback = UART_Callback;
-    HAL_UARTEx_ReceiveToIdle_DMA(huart, UART_DMA_ItSource_Array[UART_DMA_Function_Count].UART_RxBuf, RxBuf_Size);
+    if ((huart == NULL) ||
+        (pData == NULL) ||
+        (RxBuf_Size == 0U) ||
+        (UART_Callback == NULL))
+    {
+        return;
+    }
+
+    if (UART_DMA_Function_Count >= UART_DMA_MAX_SOURCE)
+    {
+        return;
+    }
+
+    UART_DMA_Interrupt_t *slot =
+        &UART_DMA_ItSource_Array[UART_DMA_Function_Count];
+
+    slot->huart = huart;
+    slot->UART_RxBuf = pData;
+    slot->UART_RxBuf_Size = RxBuf_Size;
+    slot->UART_Callback = UART_Callback;
+
+    /* 先登记，再启动接收 */
     UART_DMA_Function_Count++;
+
+    HAL_UARTEx_ReceiveToIdle_DMA(
+        huart,
+        slot->UART_RxBuf,
+        slot->UART_RxBuf_Size);
 }
 
-// UART空闲中断回调
-void HAL_UARTEx_RxEventCallback(UART_HandleTypeDef *huart, uint16_t Size)
+/* =========================================================
+ * UART DMA 接收事件分发
+ * ========================================================= */
+
+void HAL_UARTEx_RxEventCallback(
+    UART_HandleTypeDef *huart,
+    uint16_t Size)
 {
-    for (uint8_t i = 0; i < UART_DMA_Function_Count; i++)
+    for (uint8_t i = 0U; i < UART_DMA_Function_Count; i++)
+    {
+        UART_DMA_Interrupt_t *slot = &UART_DMA_ItSource_Array[i];
+
+        if (slot->huart == huart)
         {
-            if (UART_DMA_ItSource_Array[i].huart == huart)
-            {
-                UART_DMA_ItSource_Array[i].UART_Callback(UART_DMA_ItSource_Array[i].UART_RxBuf, Size);
-                HAL_UARTEx_ReceiveToIdle_DMA(huart, UART_DMA_ItSource_Array[i].UART_RxBuf, UART_DMA_ItSource_Array[i].UART_RxBuf_Size);
-            }
+            /* 先处理接收数据 */
+            slot->UART_Callback(slot->UART_RxBuf, Size);
+
+            /* 再重新启动 DMA 接收 */
+            HAL_UARTEx_ReceiveToIdle_DMA(
+                huart,
+                slot->UART_RxBuf,
+                slot->UART_RxBuf_Size);
+
+            break;
         }
+    }
 }
+
+
+
+/* =========================================================
+ * UART 中断接收完成统一分发
+ * ========================================================= */
+
+/**
+ * @brief HAL UART 单字节中断接收完成回调
+ *
+ * 注意：全工程只保留这一份 HAL_UART_RxCpltCallback。
+ */
+void HAL_UART_RxCpltCallback(UART_HandleTypeDef *huart)
+{
+    if (huart == NULL)
+    {
+        return;
+    }
+
+    /* HMI：UART7 单字节中断接收 */
+    if (huart->Instance == UART7)
+    {
+        HMI_OnRxComplete();
+        return;
+    }
+
+    /* 其他使用 HAL_UART_Receive_IT 的串口在这里继续分发 */
+}
+
+/* =========================================================
+ * UART 接收错误统一分发
+ * ========================================================= */
 
 static UART_HandleTypeDef *UART_RxError_Source = NULL;
 
+/**
+ * @brief HAL UART 错误回调
+ *
+ * 注意：全工程只保留这一份 HAL_UART_ErrorCallback。
+ */
 void HAL_UART_ErrorCallback(UART_HandleTypeDef *huart)
 {
+    if (huart == NULL)
+    {
+        return;
+    }
+
+    /* IMU：USART10 */
     if (huart->Instance == USART10)
     {
         IMU_OnUartError(huart->ErrorCode);
         return;
     }
 
+    /* HMI：UART7 */
+    if (huart->Instance == UART7)
+    {
+        HMI_OnUartError(huart->ErrorCode);
+        return;
+    }
+
+    /* 其他 DMA 串口：记录错误源，交给任务恢复 */
     UART_RxError_Source = huart;
 }
+
+/* =========================================================
+ * UART DMA 错误恢复
+ * ========================================================= */
 
 void UART_DMA_Recover_Error(void)
 {
@@ -80,15 +191,20 @@ void UART_DMA_Recover_Error(void)
     }
 
     UART_HandleTypeDef *huart = UART_RxError_Source;
+
     UART_RxError_Source = NULL;
 
-    for (uint8_t i = 0; i < UART_DMA_Function_Count; i++)
+    for (uint8_t i = 0U; i < UART_DMA_Function_Count; i++)
     {
-        if (UART_DMA_ItSource_Array[i].huart == huart)
+        UART_DMA_Interrupt_t *slot = &UART_DMA_ItSource_Array[i];
+
+        if (slot->huart == huart)
         {
-            HAL_UARTEx_ReceiveToIdle_DMA(huart,
-                                         UART_DMA_ItSource_Array[i].UART_RxBuf,
-                                         UART_DMA_ItSource_Array[i].UART_RxBuf_Size);
+            HAL_UARTEx_ReceiveToIdle_DMA(
+                huart,
+                slot->UART_RxBuf,
+                slot->UART_RxBuf_Size);
+
             break;
         }
     }

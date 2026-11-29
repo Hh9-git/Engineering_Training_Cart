@@ -230,6 +230,18 @@ SECTIONS
   PROVIDE( __bss_start = __tbss_start );
   PROVIDE( __bss_size = __bss_end - __bss_start );
 
+  /* DMA 缓冲区：DMA1/DMA2/BDMA 访问不到 DTCM(.bss 所在)，
+     所以外设 DMA 的收发缓冲必须显式放到 D1 SRAM。
+     32 字节对齐，将来开了 D-Cache 也满足 cache line 要求。 */
+  .dma_buf (NOLOAD) : ALIGN(32)
+  {
+    __dma_buf_start = .;
+    *(.dma_buf)
+    *(.dma_buf*)
+    . = ALIGN(32);
+    __dma_buf_end = .;
+  } >RAM_D1
+
   /* User_heap_stack section, used to check that there is enough RAM left */
   ._user_heap_stack (NOLOAD) :
   {

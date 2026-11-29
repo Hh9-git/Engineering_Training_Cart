@@ -4,7 +4,8 @@
 #define SBUS_END 0x00
 #define Rx_buf_size 64
 /******遥控器数据缓冲区********/
-uint8_t Rx_buf[Rx_buf_size] = {0};
+/* DMA1 访问不到 .bss(DTCM)，SBUS 的 DMA 接收缓冲必须放 .dma_buf(RAM_D1) */
+uint8_t Rx_buf[Rx_buf_size] __attribute__((section(".dma_buf"), aligned(32)));
 
 /********SBUS配置-100000波特率，9位数据位，偶校验，1位停止位*********/
 /*********以上配置仅为FS-i6X配置，其他可能需要修改***********/

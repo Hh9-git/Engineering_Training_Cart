@@ -40,6 +40,8 @@ extern "C" {
 #include <math.h>
 #include "stdint.h"
 #include <stdio.h>
+#include <stdarg.h>
+#include <stdlib.h>
 #include "stdbool.h"
 #include <string.h>
 #include "FreeRTOS.h"  
