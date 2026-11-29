@@ -1,145 +1,84 @@
-# 🤖 工程训练搬运车 (Engineering Training Cart)
+# MC02
 
-基于 STM32H723 的物流搬运机器人项目，用于工创搬运赛道比赛。
+2027 工训赛智能物流搬运机器人的下位机固件：**STM32H723VGTx + FreeRTOS**，负责四麦轮底盘的运动控制与定位、两轴塔吊机构、视觉 / 串口屏 / 遥控通信。
 
-## 📋 项目概述
+## 硬件
 
-本项目是一个自主导航搬运机器人，用于完成物流搬运赛道任务。机器人需要按照规则完成货物搬运、路径规划等任务。
+| 部件 | 接口 | 说明 |
+| --- | --- | --- |
+| 主控 | STM32H723VGTx | 480 MHz，FreeRTOS + CMSIS-RTOS2 |
+| 底盘 | FDCAN1 @ 1 Mbps | 4× Emm_V5 闭环步进，麦轮布局 |
+| 塔吊 | FDCAN1 | Emm_V5（地址 5、6） |
+| 舵机 | TIM1_CH1 / TIM2_CH1 / TIM2_CH3 | PWM 角度控制 |
+| IMU | UART10 @ 921600 | YIS320，VQF 融合输出 yaw |
+| 视觉板 | USART1 @ 921600 | 4 字节请求帧轮询发送；回传帧 DMA + IDLE 接收 |
+| 串口屏 | UART7 @ 921600 | TJC，单字节中断接收 |
+| 遥控 | UART5 @ 100000 | SBUS |
+| LCD | SPI2 @ 3.75 MHz | 状态显示 |
+| 指示 | GPIO | WS2812 灯珠 + 蜂鸣器 |
 
-## 🏗️ 硬件平台
-
-- **MCU**: STM32H723VGT6 (ARM Cortex-M7)
-- **封装**: LQFP100
-- **主频**: 550MHz
-- **特性**: 
-  - I-Cache 启用
-  - MPU 配置
-  - 调试接口 (SWD)
-
-## 📁 项目结构
+## 目录结构
 
 ```
-Engineering_Training_Cart/
-├── MC02/                          # 主程序目录
-│   ├── Core/                      # 核心代码
-│   │   ├── Inc/                   # 头文件
-│   │   └── Src/                   # 源文件
-│   ├── Drivers/                   # 驱动库
-│   │   ├── CMSIS/                 # ARM CMSIS 库
-│   │   └── STM32H7xx_HAL_Driver/ # STM32 HAL 库
-│   ├── cmake/                     # CMake 配置
-│   ├── build/                     # 编译输出 (已忽略)
-│   ├── CMakeLists.txt             # CMake 主配置
-│   ├── STM32H723xG_flash.ld      # 链接脚本
-│   └── startup_stm32h723xx.s      # 启动文件
-├── 比赛规则文档/                    # 比赛规则 PDF
-├── .gitignore                     # Git 忽略配置
-└── README.md                      # 本文件
+User_File/
+├── BSP/            板级支持：WS2812、蜂鸣器、按键、CAN、DWT、BMI088
+├── Device/         外设驱动：步进电机、YIS320、串口屏、LCD、舵机、遥控、VOFA
+├── Middleware/     Driver(CAN/UART/PWM) + Algorithm(PID、VQF、Mahony、fastmath)
+├── Task/           Chassis / Tower / Main / Debug
+│   └── Chassis/    control(运动学+PID) / Odometry(里程计) / visual(视觉闭环) / path(路径)
+└── Vision/         视觉协议：请求发送、帧解析、指令分发、二维码
+Core/               CubeMX 生成代码
+cmake/              交叉编译工具链与 CubeMX 子工程
 ```
 
-## 🚀 快速开始
+## 任务划分
 
-### 环境要求
+| 任务 | 优先级 | 周期 | 职责 |
+| --- | --- | --- | --- |
+| Chassis | Normal | 10 ms | 编码器轮询、里程计、视觉状态机、底盘控制输出 |
+| Tower | Low | 10 ms | 塔吊电机与舵机的底层控制、动作状态机 |
+| Main | Low | — | 主流程（比赛流程编排） |
+| Debug | Low | 10 ms | 串口屏刷新、遥控回调、通信看门狗 |
+| Key | Low | 10 ms | 按键扫描 |
 
-- **编译器**: ARM GCC (arm-none-eabi-gcc)
-- **构建工具**: CMake 3.22+
-- **IDE**: VSCode + STM32CubeMX (可选)
-- **调试器**: ST-Link V2
+## 坐标系约定（重要）
 
-### 编译步骤
+- `Px/Py`、`setPx/setPy`、`setVx/setVy`、`nowVx/nowVy` 默认都是**场地坐标系**。
+- `Chassis_Control_Update()` 负责 field→body 旋转：位置模式在自身分支内旋转，其余模式在通用路径旋转。
+- **例外**：视觉闭环给出的误差在车体坐标系，`CHASSIS_VISUAL_MODE` 分支会跳过旋转。调用 `Chassis_Control_SetVisualVel()` 时务必传车体坐标系速度，否则在非零航向上会重复转换。
+
+## 视觉协议
+
+完整定义见 `2027通讯协议.xlsx`。
+
+- 请求帧（MCU→PC）：`0x66 | 任务码 | 数据 | 校验`，4 字节。
+- 回传帧（PC→MCU）：`0x66 | 标识码 | 数据… | 0x77`。
+- 解析入口 `Visual_Data_Unpack()`，按标识码分发；各类帧的合法长度硬编码在 `visual_unpack.c`。
+- 状态机 `Chassis_Visual_Update()`：IDLE → WAIT_DATA → ADJUSTING，超时自动重发请求。
+
+## 构建
 
 ```bash
-# 1. 进入项目目录
-cd MC02
-
-# 2. 创建构建目录
-mkdir build && cd build
-
-# 3. 配置 CMake
-cmake -DCMAKE_BUILD_TYPE=Debug ..
-
-# 4. 编译
-make -j$(nproc)
+cmake --preset Debug
+cmake --build build/Debug
 ```
 
-### 烧录程序
+产物：`build/Debug/MC02.elf`。`User_File/` 下的源文件由 `file(GLOB_RECURSE CONFIGURE_DEPENDS)` 自动收集，新增 `.c` 不需要改 `CMakeLists.txt`。
+
+## 烧录
 
 ```bash
-# 使用 ST-Link 烧录
-st-flash write build/Debug/MC02.bin 0x08000000
+# ST-Link
+openocd -f stlink.cfg -c "program build/Debug/MC02.elf verify reset exit"
 
-# 或使用 OpenOCD
-openocd -f interface/stlink.cfg -f target/stm32h7x.cfg \
-  -c "program build/Debug/MC02.elf verify reset exit"
+# DAP-Link / CMSIS-DAP
+openocd -f daplink.cfg -c "program build/Debug/MC02.elf verify reset exit"
 ```
 
-## 📐 硬件连接
+## 开发注意事项
 
-### 调试接口
-
-| 引脚 | 功能 | 说明 |
-|------|------|------|
-| PA13 | SWDIO | 数据线 |
-| PA14 | SWCLK | 时钟线 |
-| GND   | 地线 | 公共地 |
-| 3.3V  | 电源 | 3.3V 供电 |
-
-### 时钟配置
-
-- 外部高速晶振 (HSE): PH0/PH1
-- 外部低速晶振 (LSE): PC15
-
-## 📚 比赛规则
-
-详细的规则文档请查看：
-- [工创搬运赛道.pdf](工创搬运赛道.pdf)
-- [物流搬运规则.pdf](物流搬运规则.pdf)
-- [物流搬运评分规则.pdf](物流搬运评分规则.pdf)
-
-## 🛠️ 开发工具
-
-### STM32CubeMX
-
-使用 STM32CubeMX 配置外设和引脚：
-```bash
-# 打开配置文件
-stm32cubemx MC02/MC02.ioc
-```
-
-### VSCode 配置
-
-项目包含 VSCode 配置文件，支持：
-- C/C++ 智能提示
-- Cortex-Debug 调试
-- CMake 集成
-
-## 📝 开发日志
-
-- 2024-08-19: 项目初始化，完成基础框架搭建
-- 2024-09-05: 添加比赛规则文档，完善项目配置
-
-## 🤝 贡献指南
-
-1. Fork 本仓库
-2. 创建特性分支 (`git checkout -b feature/AmazingFeature`)
-3. 提交更改 (`git commit -m 'Add some AmazingFeature'`)
-4. 推送到分支 (`git push origin feature/AmazingFeature`)
-5. 创建 Pull Request
-
-## 📄 许可证
-
-本项目仅供学习和比赛使用。
-
-## 👥 作者
-
-- **Hh9** - *初始开发* - [Hh9-git](https://github.com/Hh9-git)
-
-## 🙏 致谢
-
-- STM32CubeMX 代码生成工具
-- ARM CMSIS 库
-- STM32 HAL 驱动库
-
----
-
-📧 联系方式: 71461321@qq.com
+- **DMA 访问不到 DTCM**：串口 DMA 缓冲区必须显式放到 `.dma_buf` 段（见 `visual_unpack.c`）。默认的 `.data/.bss` 都在 DTCM，DMA 会静默收不到数据。
+- **改时钟树会静默改坏 CAN 波特率**：位时间寄存器不跟着更新，改完用 `.ioc` 的 `CalculateBaudRateNominal` 核对。
+- **FDCAN 冷启动可能 bus-off 不自愈**，表现为"重新上电不动、重新烧录才动"。
+- **MHz 级 SPI 的 GPIO Speed 必须设成 Very High**，默认 LOW 时外设完全收不到数据。
+- **调试手段有限**：现场主要靠 WS2812 灯色、蜂鸣器和串口屏输出定位问题。
