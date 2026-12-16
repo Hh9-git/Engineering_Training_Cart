@@ -1,5 +1,7 @@
 #include "Chassis_Odometry.h"
 #include "dvc_ops.h"
+#include "bsp_buzzer.h"
+#include "cmsis_os2.h"
 
 #define OPS_SETTLE_MS 2000U
 
@@ -48,6 +50,29 @@ void Chassis_Odometry_Update(void)
 bool Chassis_Odometry_IsReady(void)
 {
     return ready;
+}
+
+void Chassis_Odometry_WaitReady(void)
+{
+    while (!ready)
+    {
+        osDelay(10U);
+    }
+    Buzzer_Beep(1200U, 80U, 1U);  /* OPS 就绪提示音 */
+}
+
+/* 视觉校准后用场地真实坐标反向重设 OPS（自动按当前轴向映射换算为 OPS 原始坐标） */
+bool Chassis_Odometry_SetPose(float x_mm, float y_mm, float yaw_deg)
+{
+    /* 当前映射：场地 X = OPS 原始 Y，场地 Y = OPS 原始 X，场地 Yaw = OPS 原始 Yaw */
+    bool ok = OPS_SetRawPose(y_mm, x_mm, yaw_deg);
+    if (ok)
+    {
+        pose.x_mm    = y_mm;
+        pose.y_mm    = x_mm;
+        pose.yaw_deg = yaw_deg;
+    }
+    return ok;
 }
 
 float Chassis_Odometry_GetX(void)

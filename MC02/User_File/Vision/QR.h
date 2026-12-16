@@ -20,4 +20,7 @@ void QR_Init(void);
 void QR_Order_Unpack(uint8_t *pData, uint16_t size);
 void QR_Color_Unpack(uint8_t *pData, uint16_t size);
 
+/* 阻塞等待扫码完成（内部周期请求，超时返回 0，成功返回 1） */
+uint8_t QR_WaitTaskCode(uint32_t timeout_ms);
+
 #endif

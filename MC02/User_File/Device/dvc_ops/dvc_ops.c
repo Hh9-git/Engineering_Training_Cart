@@ -1,6 +1,8 @@
 #include "dvc_ops.h"
 #include "drv_usart.h"
+#include "cmsis_os2.h"
 
+#include <math.h>
 #include <string.h>
 #include <stddef.h>
 
@@ -467,4 +469,23 @@ bool OPS_ReadPose(OPS_Pose *pose)
     }
     __set_PRIMASK(mask);
     return valid;
+}
+
+/* 向 OPS 写入新的原始坐标与航向（单位 mm、度）。
+ * 按厂家 ops_readme 要求，相邻命令间隔 15 ms 避免粘包。 */
+bool OPS_SetRawPose(float x_mm, float y_mm, float yaw_deg)
+{
+    int32_t raw_x   = (int32_t)lroundf(x_mm * 100.0f);
+    int32_t raw_y   = (int32_t)lroundf(y_mm * 100.0f);
+    int32_t raw_yaw = (int32_t)lroundf(yaw_deg * 1000.0f);
+
+    bool ok = true;
+    ok &= (BSP_Odom_Config(BSP_ODOM_CMD_SET_POS_X, (uint32_t)raw_x) != 0U);
+    osDelay(15U);
+    ok &= (BSP_Odom_Config(BSP_ODOM_CMD_SET_POS_Y, (uint32_t)raw_y) != 0U);
+    osDelay(15U);
+    ok &= (BSP_Odom_Config(BSP_ODOM_CMD_SET_YAW,   (uint32_t)raw_yaw) != 0U);
+    osDelay(15U);
+
+    return ok;
 }

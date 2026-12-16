@@ -5,6 +5,7 @@
 
 #include "dvc_stepmotor.h"
 #include "drv_can.h"
+#include "bsp_buzzer.h"
 
 #include <math.h>
 
@@ -574,6 +575,8 @@ void Chassis_Go_Pos(float x, float y, float yaw)
     {
         osDelay(1);
     }
+
+    Buzzer_Beep(1800U, 60U, 1U);  /* 精停到位提示音 */
 }
 
 /* ======================== 接近目标点控制 ======================== */

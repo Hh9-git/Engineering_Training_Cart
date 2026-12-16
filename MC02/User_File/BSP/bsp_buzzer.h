@@ -22,4 +22,7 @@ void Buzzer_StartupSound(void);
  * 调用前要先 Buzzer_Init()。 */
 void Buzzer_CalibrationDoneSound(void);
 
+/* 通用短提示音：按指定频率响 times 声，每声 duration_ms（必须在任务上下文调用） */
+void Buzzer_Beep(uint16_t freq_hz, uint16_t duration_ms, uint8_t times);
+
 #endif /* BSP_BUZZER_H */

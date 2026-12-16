@@ -202,6 +202,7 @@ void OPS_StartupUpdate(void);
 void OPS_RxWatchdog(void);
 void OPS_OnUartError(void);
 bool OPS_ReadPose(OPS_Pose *pose);
+bool OPS_SetRawPose(float x_mm, float y_mm, float yaw_deg);
 
 #ifdef __cplusplus
 }

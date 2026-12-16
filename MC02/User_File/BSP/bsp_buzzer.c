@@ -99,3 +99,17 @@ void Buzzer_CalibrationDoneSound(void)
     }
 }
 
+void Buzzer_Beep(uint16_t freq_hz, uint16_t duration_ms, uint8_t times)
+{
+    for (uint8_t i = 0U; i < times; i++)
+    {
+        Buzzer_SetTone(freq_hz);
+        osDelay(duration_ms);
+        Buzzer_Off();
+        if (i + 1U < times)
+        {
+            osDelay(40U);
+        }
+    }
+}
+

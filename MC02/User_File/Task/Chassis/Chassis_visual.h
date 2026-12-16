@@ -2,6 +2,7 @@
 #define CHASSIS_VISUAL_H
 
 #include "main.h"
+#include <stdbool.h>
 
 /* ======================== 视觉定位目标 ======================== */
 
@@ -29,12 +30,28 @@ typedef enum
 /* 视觉定位模块初始化 */
 void Chassis_Visual_Init(void);
 
-/* 启动视觉定位 */
+/* 启动视觉定位（非阻塞） */
 void Chassis_Visual_Start(uint8_t target,
                           int x,
                           int y,
                           int z,
                           uint16_t delay);
+
+/* 阻塞式视觉定位：启动 -> 等到位/超时 -> 可选延时 -> 返回是否成功到位 */
+bool Chassis_Visual_Go(uint8_t target,
+                       int x,
+                       int y,
+                       int z,
+                       uint16_t delay);
+
+/* 视觉精对准并在到位后反向刷新 OPS 场地坐标，清零累计误差 */
+bool Chassis_Visual_CalibAndSync(uint8_t target,
+                                 int px_x,
+                                 int px_y,
+                                 int px_z,
+                                 float real_x,
+                                 float real_y,
+                                 float real_yaw);
 
 /* 视觉定位周期更新 */
 void Chassis_Visual_Update(void);
