@@ -33,17 +33,18 @@ static void Main_Execute(void)
      * 1. 机构初始化与复位
      * ===================================================== */
 
-    // Tower_Action_Start(TOWER_ACTION_RESET);
-    // osDelay(2000);
-
-    // Tower_Action_Start(TOWER_ACTION_MOVE);
+    Tower_Action_Do(TOWER_ACTION_RESET);
+// Tower_Action_Do(TOWER_ACTION_MOVE);
 
 
     /* =====================================================
      * 2. 底盘单点运动测试
      * ===================================================== */
 
-    // Chassis_Go_Pos(0, 2000, 0);
+    // Chassis_Go_Pos(0, 1000, 0);
+
+
+
     // Chassis_Go_Pos(0, 0, 0);
 
 
@@ -53,60 +54,60 @@ static void Main_Execute(void)
 
     /* ---------- 第一趟 ---------- */
 
-   //出启动区
-    Chassis_Go_Pos_Near(-150, 150, 0);
+//  //  出启动区
+//     Chassis_Go_Pos_Near(-150, 150, 0);
 
-    // 扫码区
-    // Chassis_Go_Pos_Near(-150, 1050, 0);
+//    // 扫码区
+//     Chassis_Go_Pos_Near(-150, 1050, 0);
 
-    // 拐角
-    // Chassis_Go_Pos_Near(-150, 1900, 90);
+//   //  拐角
+//     Chassis_Go_Pos_Near(-150, 1900, 90);
 
-    // 原料区
-    // Chassis_Go_Pos_Near(-1100, 1900, 90);
+//     //原料区
+//     Chassis_Go_Pos_Near(-1050, 1900, 90);
 
-    // 前往粗加工区掉头
-    // Chassis_Go_Pos_Near(-1100, 1900, 0);
+//     //前往粗加工区掉头
+//     Chassis_Go_Pos_Near(-1050, 1900, 0);
 
-    // 到达粗加工区
-    // Chassis_Go_Pos_Near(-1100, 200, 0);
-    // Chassis_Go_Pos_Near(-1100, 200, -90);
+//     // 到达粗加工区
+//     Chassis_Go_Pos_Near(-1050, 200, 0);
+//     Chassis_Go_Pos_Near(-1050, 200, -90);
 
-    // 前往暂存区
-    // Chassis_Go_Pos_Near(-1900, 200, -90);
-    // Chassis_Go_Pos_Near(-1900, 200, 180);
+//     // 前往暂存区
+//     Chassis_Go_Pos_Near(-1900, 200, 180);
 
-    // 到达暂存区
-    // Chassis_Go_Pos_Near(-1900, 1065, 180);
+//     // 到达暂存区
+//     Chassis_Go_Pos_Near(-1900, 1065, 180);
 
 
-    /* ---------- 第二趟 ---------- */
+// //     /* ---------- 第二趟 ---------- */
 
-    // 前往原料区
-    // Chassis_Go_Pos_Near(-1900, 1900, 90);
+//    //前往原料区
+//     Chassis_Go_Pos_Near(-1900, 1900, 90);
 
-    // 原料区
-    // Chassis_Go_Pos_Near(-1099, 1900, 90);
+//     //原料区
+//     Chassis_Go_Pos_Near(-1050, 1900, 90);
 
-    // 前往粗加工区掉头
-    // Chassis_Go_Pos_Near(-1100, 1900, 0);
-    // Chassis_Go_Pos_Near(-1100, 1000, 0);
+//    // 前往粗加工区掉头
+//     Chassis_Go_Pos_Near(-1050, 1900, 0);
+    
 
-    // 到达粗加工区
-    // Chassis_Go_Pos_Near(-1100, 200, -90);
+//     //到达粗加工区
+//     Chassis_Go_Pos_Near(-1050, 200, 0);
+//     Chassis_Go_Pos_Near(-1050, 200, -90);
 
-    // 前往暂存区
-    // Chassis_Go_Pos_Near(-1900, 200, -90);
-    // Chassis_Go_Pos_Near(-1900, 1065, 180);
+//     //前往暂存区
+//     Chassis_Go_Pos_Near(-1900, 200, -90);
+//     Chassis_Go_Pos_Near(-1900, 1050, 180);
 
-    // 返回路线
-    // Chassis_Go_Pos_Near(-1900, 1065, 90);
-    // Chassis_Go_Pos_Near(-150, 1065, 90);
+//     //返回路线
+//     Chassis_Go_Pos_Near(-1900, 1050, 90);
+//     Chassis_Go_Pos_Near(-150, 1050, 90);
 
-    // 出启动区
-    // Chassis_Go_Pos_Near(-150, 150, 0);
+//     //出启动区
+//     Chassis_Go_Pos_Near(-150, 150, 0);
 
-    // 返回启动区
+    //返回启动区
     // Chassis_Go_Pos_Near(0, 0, 0);
 
 

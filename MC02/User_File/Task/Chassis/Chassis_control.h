@@ -33,7 +33,7 @@ void Chassis_Control_Update(void);
 void Chassis_SetVel(float Vx, float Vy);
 
 /**
- * @brief 设置底盘目标位置
+ * @brief 设置 OPS 原始世界坐标系下的绝对目标位置
  * @param Px 目标X坐标，mm
  * @param Py 目标Y坐标，mm
  * @param Yaw 目标偏航角，degree
@@ -92,7 +92,7 @@ void Chassis_Go_Pos(float x, float y, float yaw);
 void Chassis_Go_Pos_Near(float x, float y, float yaw);
 
 /**
- * @brief 重置底盘位置与里程计
+ * @brief 清除 PID 历史并重新读取定位，坐标原点由 OPS 管理
  */
 void Chassis_ResetPos(void);
 

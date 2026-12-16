@@ -10,7 +10,8 @@ Servo_t tray  = {0, 270, Set_Tray_Angle};
 /* 云台参数 */
 #define GIMBAL_ANGLE_MAX    135
 #define GIMBAL_INTERVAL     10U
-#define GIMBAL_MOVE_TIME    100U
+#define GIMBAL_SPEED_DEG_S  150.0f  /* 云台平均角速度 (°/s)，调快调慢只改这里 */
+#define GIMBAL_MIN_MOVE_MS  80U     /* 小角度最小插值时间 (ms) */
 
 /* 云台运动对象 */
 static Servo_Motion_t gimbal_motion =
@@ -22,7 +23,7 @@ static Servo_Motion_t gimbal_motion =
     .start_tick = 0,
 
     .interval = GIMBAL_INTERVAL,
-    .move_time = GIMBAL_MOVE_TIME,
+    .move_time = GIMBAL_MIN_MOVE_MS,
 
     .moving_flag = 0
 };
@@ -82,12 +83,31 @@ void Set_Gimbal_Angle(int16_t angle)
     Servo_Motion_SetTarget(&gimbal_motion, (float)angle);
 }
 
-/* 设置运动目标 */
+/* 设置运动目标（按角度差自动计算 S 曲线耗时） */
 static void Servo_Motion_SetTarget(Servo_Motion_t *motion, float target)
 {
+    float diff = target - motion->current_angle;
+    if (diff < 0.0f)
+        diff = -diff;
+
+    /* 已在目标角度附近，无需重新启动插值 */
+    if (diff < 0.5f)
+    {
+        motion->target_angle = target;
+        motion->moving_flag = 0;
+        return;
+    }
+
+    uint32_t t_ms = (uint32_t)(diff / GIMBAL_SPEED_DEG_S * 1000.0f);
+    if (t_ms < GIMBAL_MIN_MOVE_MS)
+        t_ms = GIMBAL_MIN_MOVE_MS;
+    if (t_ms > 60000U)
+        t_ms = 60000U;
+
     /* 从当前插值角度开始 */
     motion->start_angle = motion->current_angle;
     motion->target_angle = target;
+    motion->move_time = (uint16_t)t_ms;
 
     motion->start_tick = HAL_GetTick();
 
@@ -152,6 +172,12 @@ void Servo_Gimbal_Update(void)
     last_update_tick = now;
 
     Servo_Motion_Update(&gimbal_motion, Set_Gimbal_PWM);
+}
+
+/* 查询云台是否仍在插值运动中 */
+uint8_t Servo_Gimbal_IsMoving(void)
+{
+    return gimbal_motion.moving_flag;
 }
 
 

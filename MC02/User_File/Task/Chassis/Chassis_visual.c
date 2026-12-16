@@ -1,5 +1,5 @@
 #include "Chassis_Visual.h"
-#include "dvc_yis320.h"
+#include "Chassis_Odometry.h"
 #include "Chassis_Control.h"
 #include "visual_unpack.h"
 #include "visual_request.h"
@@ -180,7 +180,7 @@ static void Chassis_Visual_CalculateError(
         *devy = (float)VIS_RX.tray_center_x - visual_target_x;
         *devx = (float)VIS_RX.tray_center_y - visual_target_y;
 
-        float yaw = IMU_getYaw();
+        float yaw = Chassis_Odometry_GetYaw();
 
         *devz = (float)visual_target_z - yaw;
 

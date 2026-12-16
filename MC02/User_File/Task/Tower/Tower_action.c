@@ -34,7 +34,7 @@ void Tower_Claw_off(void)
 
 
 /* 当前动作和动作状态 */
-static Tower_Action_Type_t current_action = TOWER_ACTION_IDLE;
+static volatile Tower_Action_Type_t current_action = TOWER_ACTION_IDLE;
 
 typedef enum
 {
@@ -43,13 +43,17 @@ typedef enum
     ACTION_STEP_FINISHED
 } Tower_Action_Step_t;
 
-static Tower_Action_Step_t current_step = ACTION_STEP_IDLE;
+static volatile Tower_Action_Step_t current_step = ACTION_STEP_IDLE;
+static uint32_t action_start_tick = 0U;
+static uint32_t action_duration_ms = 0U;
 
 /* 初始化动作模块 */
 void Tower_Action_Init(void)
 {
     current_action = TOWER_ACTION_IDLE;
     current_step = ACTION_STEP_IDLE;
+    action_start_tick = 0U;
+    action_duration_ms = 0U;
 }
 
 /* 启动指定动作 */
@@ -77,43 +81,77 @@ uint8_t Tower_Action_IsFinished(void)
 {
     return (current_step == ACTION_STEP_FINISHED);
 }
-/* 周期执行动作 */
+
+/* 阻塞等待当前动作完成 */
+void Tower_Action_Wait(void)
+{
+    while (current_action != TOWER_ACTION_IDLE &&
+           current_step != ACTION_STEP_FINISHED)
+    {
+        osDelay(10);
+    }
+}
+
+/* 启动并等待完成 */
+void Tower_Action_Do(Tower_Action_Type_t action)
+{
+    Tower_Action_Start(action);
+    Tower_Action_Wait();
+}
+
+/* 周期执行动作（非阻塞时间戳状态机，绝不阻塞 Tower_Motor_Run） */
 void Tower_Action_Run(void)
 {
-    if (current_step != ACTION_STEP_IDLE)
+    if (current_action == TOWER_ACTION_IDLE)
         return;
 
-    switch (current_action)
+    if (current_step == ACTION_STEP_IDLE)
     {
-        case TOWER_ACTION_RESET:
-            /* 复位姿态 */
-            Tower_Reset_Posture();
+        switch (current_action)
+        {
+            case TOWER_ACTION_RESET:
+                /* 复位姿态 */
+                Tower_Reset_Posture();
+                action_duration_ms = 1000U;
+                action_start_tick = HAL_GetTick();
+                current_step = ACTION_STEP_MOVE;
+                break;
+
+            case TOWER_ACTION_MOVE:
+                /* 行驶姿态 */
+                Tower_Move_Posture();
+                action_duration_ms = 1000U;
+                action_start_tick = HAL_GetTick();
+                current_step = ACTION_STEP_MOVE;
+                break;
+
+            case TOWER_ACTION_IDENTIFY:
+                /* 识别姿态 */
+                Tower_Identify_Posture();
+                action_duration_ms = 800U;
+                action_start_tick = HAL_GetTick();
+                current_step = ACTION_STEP_MOVE;
+                break;
+
+            case TOWER_ACTION_GRAB_GROUND:
+                /* 地面抓取姿态 */
+                current_step = ACTION_STEP_FINISHED;
+                break;
+
+            case TOWER_ACTION_PUT_GROUND:
+                /* 地面放置姿态：等待确定实际位置 */
+                break;
+
+            default:
+                break;
+        }
+    }
+    else if (current_step == ACTION_STEP_MOVE)
+    {
+        if ((HAL_GetTick() - action_start_tick) >= action_duration_ms)
+        {
             current_step = ACTION_STEP_FINISHED;
-            break;
-
-        case TOWER_ACTION_MOVE:
-            /* 行驶姿态 */
-            Tower_Move_Posture();
-            current_step = ACTION_STEP_FINISHED;
-            break;
-
-        case TOWER_ACTION_IDENTIFY:
-            /* 识别姿态 */
-            Tower_Identify_Posture();
-            current_step = ACTION_STEP_FINISHED;
-            break;
-
-        case TOWER_ACTION_GRAB_GROUND:
-            /* 地面抓取姿态 */
-            current_step = ACTION_STEP_FINISHED;
-            break;
-
-        case TOWER_ACTION_PUT_GROUND:
-            /* 地面放置姿态：等待确定实际位置 */
-            break;
-
-        default:
-            break;
+        }
     }
 }
 
@@ -121,23 +159,21 @@ void Tower_Action_Run(void)
 
 /**
  * @brief 塔吊复位姿态
- * @note 夹爪打开，云台、升降和伸缩机构回到初始位置
+ * @note 夹爪打开，云台、升降和伸缩机构回到初始位置（非阻塞，只下发目标）
  */
- void Tower_Reset_Posture(void)
+void Tower_Reset_Posture(void)
 {
     /* 夹爪打开 */
     Tower_Claw_on();
 
     /* 塔吊机构回到复位位置 */
     Tower_Target_Update(0, 140, 5);
-    osDelay(1000);  // 等待机构移动到位
-
 }
 
 
 /**
  * @brief 塔吊行驶姿态
- * @note 降低重心，收回伸缩机构，固定夹爪
+ * @note 降低重心，收回伸缩机构，固定夹爪（非阻塞，只下发目标）
  */
 void Tower_Move_Posture(void)
 {
@@ -146,8 +182,6 @@ void Tower_Move_Posture(void)
 
     /* 塔吊机构调整至行驶位置 */
     Tower_Target_Update(-125, 140, 45);
-
-    osDelay(1000);
 }
 
 

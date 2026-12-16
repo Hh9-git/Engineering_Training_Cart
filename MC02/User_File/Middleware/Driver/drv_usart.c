@@ -1,6 +1,6 @@
 
 #include "drv_usart.h"
-#include "dvc_yis320.h"
+#include "dvc_ops.h"
 #include "dvc_hmi.h"
 
 
@@ -86,7 +86,6 @@ void AttachInterrupt_UART_DMA(
         slot->UART_RxBuf,
         slot->UART_RxBuf_Size);
 }
-
 /* =========================================================
  * UART DMA 接收事件分发
  * ========================================================= */
@@ -95,6 +94,13 @@ void HAL_UARTEx_RxEventCallback(
     UART_HandleTypeDef *huart,
     uint16_t Size)
 {
+    /* OPS：忽略 USART10 DMA 半传输中断 */
+    if (huart->Instance == USART10 &&
+        HAL_UARTEx_GetRxEventType(huart) == HAL_UART_RXEVENT_HT)
+    {
+        return;
+    }
+
     for (uint8_t i = 0U; i < UART_DMA_Function_Count; i++)
     {
         UART_DMA_Interrupt_t *slot = &UART_DMA_ItSource_Array[i];
@@ -114,7 +120,6 @@ void HAL_UARTEx_RxEventCallback(
         }
     }
 }
-
 
 
 /* =========================================================
@@ -161,13 +166,12 @@ void HAL_UART_ErrorCallback(UART_HandleTypeDef *huart)
         return;
     }
 
-    /* IMU：USART10 */
+    /* OPS：USART10 */
     if (huart->Instance == USART10)
     {
-        IMU_OnUartError(huart->ErrorCode);
+        OPS_OnUartError();
         return;
     }
-
     /* HMI：UART7 */
     if (huart->Instance == UART7)
     {

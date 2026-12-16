@@ -2,6 +2,7 @@
 #include "Chassis_Control.h"
 #include "Chassis_Odometry.h"
 #include "Chassis_Visual.h"
+#include "dvc_ops.h"
 
 /**
  * @brief 底盘任务
@@ -18,12 +19,12 @@ void Chassis_Task(void *argument)
 
     /* 底盘控制初始化 */
     Chassis_Control_Init();
-
     /* 里程计初始化 */
     Chassis_Odometry_Init();
 
     /* 底盘位置复位 */
     Chassis_ResetPos();
+
 
     for (;;)
     {
@@ -31,6 +32,7 @@ void Chassis_Task(void *argument)
         Chassis_Control_PollEncoder();
 
         /* 更新里程计 */
+        OPS_StartupUpdate();
         Chassis_Odometry_Update();
 
         /* 同步里程计位置到底盘结构体 */

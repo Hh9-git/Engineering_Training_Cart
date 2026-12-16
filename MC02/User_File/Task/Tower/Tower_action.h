@@ -29,6 +29,12 @@ void Tower_Action_Run(void);
 // 查询动作是否完成
 uint8_t Tower_Action_IsFinished(void);
 
+// 阻塞等待当前动作完成（供 Main_Task 调用）
+void Tower_Action_Wait(void);
+
+// 启动动作并等待完成（供 Main_Task 调用，无需手写 osDelay）
+void Tower_Action_Do(Tower_Action_Type_t action);
+
 
 /* ==================== 塔吊目标控制接口 ==================== */
 

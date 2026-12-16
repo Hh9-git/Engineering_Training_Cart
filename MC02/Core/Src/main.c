@@ -33,7 +33,7 @@
 /* USER CODE BEGIN Includes */
 #include "bsp_ws2812.h"
 #include "bsp_dwt.h"
-#include "dvc_yis320.h"
+#include "dvc_ops.h"
 #include "visual_unpack.h"
 /* USER CODE END Includes */
 
@@ -84,7 +84,8 @@ int main(void)
 
   /* Enable the CPU Cache */
 
-  /* Enable I-Cache---------------------------------------------------------*/
+  /* Enable I-Cache---------------------------------------------------------*/  
+  
   SCB_EnableICache();
 
   /* MCU Configuration--------------------------------------------------------*/
@@ -124,8 +125,7 @@ int main(void)
   /* DWT 由 CPU 时钟(480MHz)驱动, 用 SystemCoreClock 以便时钟树变更后自动跟随 */
   DWT_Init(SystemCoreClock / 1000000U);
   
-  IMU_init();
- 
+  OPS_Init();
   Visual_Data_Init();
   /* USER CODE END 2 */
 

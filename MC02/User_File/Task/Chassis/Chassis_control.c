@@ -4,7 +4,6 @@
 #include "Chassis_Odometry.h"
 
 #include "dvc_stepmotor.h"
-#include "dvc_yis320.h"
 #include "drv_can.h"
 
 #include <math.h>
@@ -49,19 +48,19 @@ void Chassis_Control_Init(void)
 {
     AttachInterrupt_FDCAN(&hfdcan1, ZDT_CAN_Callback);
 
-    chassis.accel_K = 20U;
+    chassis.accel_K = 25U;
     chassis.ctrlMode = CHASSIS_LOCK_MODE;
 
-    PID_Init(&chassis.PID_angle, 2.5f, 0.0f, 0.0f,
-             300.0f, 20.0f);
+    PID_Init(&chassis.PID_angle, 2.2f, 0.0f, 5.0f,
+             125.0f, 20.0f);
 
-    PID_Init(&chassis.PID_x, 2.5f, 0.0f, 0.0f,
+    PID_Init(&chassis.PID_x, 1.8f, 0.0f, 3.0f,
              200.0f, 20.0f);
 
-    PID_Init(&chassis.PID_y, 2.5f, 0.0f, 0.0f,
+    PID_Init(&chassis.PID_y, 1.8f, 0.0f, 3.0f,
              200.0f, 20.0f);
 
-    osDelay(500);
+    osDelay(10);
 }
 
 /* ======================== 编码器轮询 ======================== */
@@ -103,7 +102,22 @@ static void Chassis_Control_SetMotion(float Vx,
     Chassis_clear();
 }
 
-/* ======================== 加减速规划 ======================== */
+/* ======================== 加减速规划（慢加速、快减速） ======================== */
+
+/* 单轴非对称斜坡限幅：起步柔和防打滑，进站/拐角刹车快防超调 */
+static float Chassis_RampAxis(float now_v, float set_v, float max_acc, float max_dec)
+{
+    float diff = set_v - now_v;
+    /* 同向加速用 max_acc，减速或反向刹车用 max_dec */
+    bool is_accel = (now_v * diff > 0.0f) || (now_v == 0.0f && diff != 0.0f);
+    float step = is_accel ? max_acc : max_dec;
+
+    if (diff > step)
+        return now_v + step;
+    if (diff < -step)
+        return now_v - step;
+    return set_v;
+}
 
 static void Chassis_Control_AccelUpdate(void)
 {
@@ -111,6 +125,14 @@ static void Chassis_Control_AccelUpdate(void)
     {
         chassis.nowVx = chassis.setVx;
         chassis.nowVy = chassis.setVy;
+        return;
+    }
+
+    /* 位置模式下每拍实时限加速度：起步 0->200 约 25 拍，刹车快 3 倍不拖尾 */
+    if (chassis.ctrlMode == POSITION_MODE)
+    {
+        chassis.nowVx = Chassis_RampAxis(chassis.nowVx, chassis.setVx, 8.0f, 25.0f);
+        chassis.nowVy = Chassis_RampAxis(chassis.nowVy, chassis.setVy, 8.0f, 25.0f);
         return;
     }
 
@@ -140,14 +162,14 @@ static void Chassis_Control_AccelUpdate(void)
 
 void Chassis_Control_Update(void)
 {
-    /* 锁定模式：不读取 yaw、不运行 PID */
-    if (chassis.ctrlMode == CHASSIS_LOCK_MODE)
+    /* 定位未就绪、掉线或锁定时输出零速。 */
+    if (!Chassis_Odometry_IsReady() || chassis.ctrlMode == CHASSIS_LOCK_MODE)
     {
         Chassis_Control_Move(0, 0, 0);
         return;
     }
 
-    float yaw = IMU_getYaw();
+    float yaw = Chassis_Odometry_GetYaw();
     float theta = yaw * CHASSIS_PI / 180.0f;
 
     float Vx;
@@ -211,6 +233,10 @@ void Chassis_Control_Update(void)
             yaw_error += 360.0f;
 
         W = PID_Calc(&chassis.PID_angle, 0.0f, yaw_error);
+        if (fabsf(yaw_error) < 0.5f)
+        {
+            W = 0.0f;
+        }
 
         /* 接近目标点判定 */
         if (fabsf(error_x) < 50.0f &&
@@ -224,28 +250,7 @@ void Chassis_Control_Update(void)
             chassis.position_near = 0U;
         }
 
-        /* 进站减速 */
-        float brake_x = (move_distance_x >= 500.0f)
-                        ? (20.0f + fabsf(chassis.nowVx) * 0.3f)
-                        : 5.0f;
-
-        float brake_y = (move_distance_y >= 500.0f)
-                        ? (20.0f + fabsf(chassis.nowVy) * 0.3f)
-                        : 5.0f;
-
-        if (fabsf(error_x) < brake_x)
-        {
-            chassis.setVx = fmaxf(-60.0f,
-                                  fminf(chassis.setVx, 60.0f));
-        }
-
-        if (fabsf(error_y) < brake_y)
-        {
-            chassis.setVy = fmaxf(-60.0f,
-                                  fminf(chassis.setVy, 60.0f));
-        }
-
-        /* 精停区 */
+        /* 精停区：由 PID(Kp+Kd) 自然线性减速，去掉 130 mm 处的阶跃硬限速 */
         if (fabsf(error_x) < 5.0f)
         {
             chassis.setVx = 0.0f;
@@ -280,12 +285,19 @@ void Chassis_Control_Update(void)
             chassis.position_reached = 0U;
         }
 
-        /* 场地坐标系转换为底盘坐标系 */
-        Vx = chassis.nowVx * cosf(theta)
-           + chassis.nowVy * sinf(theta);
+        /* 到位稳定后直接输出零速，消除死区边缘微抖 */
+        if (chassis.position_reached)
+        {
+            Chassis_Control_Move(0, 0, 0);
+            return;
+        }
 
-        Vy = -chassis.nowVx * sinf(theta)
-           + chassis.nowVy * cosf(theta);
+    /* 正确写法：场地坐标系转车体坐标系 */
+Vx =  chassis.nowVx * cosf(theta)
+    + chassis.nowVy * sinf(theta);
+
+Vy = -chassis.nowVx * sinf(theta)
+    + chassis.nowVy * cosf(theta);
 
         Chassis_Control_Move((int16_t)Vx,
                              (int16_t)Vy,
@@ -398,9 +410,6 @@ static void Chassis_Control_MotorSetVel(int16_t speed[4])
 
 void Chassis_ResetPos(void)
 {
-    chassis.Px = 0.0f;
-    chassis.Py = 0.0f;
-
     Chassis_Odometry_Reset();
 
     Chassis_clear();
@@ -411,7 +420,7 @@ void Chassis_ResetPos(void)
 void Chassis_SetVel(float Vx, float Vy)
 {
     Chassis_Control_SetMotion(Vx, Vy,
-                              IMU_getYaw(), 0.0f,
+                              Chassis_Odometry_GetYaw(), 0.0f,
                               VELOCITY_MODE);
 }
 
@@ -519,7 +528,7 @@ void Chassis_Drift(float Vx, float Vy, float Yaw)
 void Chassis_SpinDrift(float Vx, float Vy, float W)
 {
     Chassis_Control_SetMotion(Vx, Vy,
-                              IMU_getYaw(), W,
+                              Chassis_Odometry_GetYaw(), W,
                               SPIN_DRIFT_MODE);
 }
 
