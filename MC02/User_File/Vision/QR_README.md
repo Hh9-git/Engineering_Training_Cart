@@ -26,8 +26,8 @@
 
 | 功能码 | 含义 | 存储位置 | 有效标志 |
 | :--- | :--- | :--- | :--- |
-| `0x01` | 6 位顺序数据 | `QR_Task.order[0..5]` | `QR_Task.order_valid = 1` |
-| `0x08` | 6 位颜色数据 | `QR_Task.color[0..5]` | `QR_Task.color_valid = 1` |
+| `0x01` | 6 位颜色数据（1~6） | `QR_Task.color[0..5]` | `QR_Task.color_valid = 1` |
+| `0x08` | 6 位放置顺序（1~3） | `QR_Task.order[0..5]` | `QR_Task.order_valid = 1` |
 
 > **注意事项**：
 > 1. 两帧（`0x01` 与 `0x08`）之间**至少间隔 10~20 ms** 发送，避免 `USART1` DMA 空闲中断一次收到 18 字节导致粘包被拒收；
@@ -41,10 +41,10 @@
 ```c
 typedef struct
 {
-    uint8_t order[6];       // 0x01：6 位顺序
-    uint8_t color[6];       // 0x08：6 位颜色
-    uint8_t order_valid;    // 顺序帧有效标志
+    uint8_t color[6];       // 0x01：6 位颜色（1~6）
+    uint8_t order[6];       // 0x08：6 位放置顺序（1~3）
     uint8_t color_valid;    // 颜色帧有效标志
+    uint8_t order_valid;    // 顺序帧有效标志
 } QR_Task_t;
 
 extern QR_Task_t QR_Task;
@@ -70,10 +70,10 @@ if (QR_WaitTaskCode(5000U))
 
 | 控件 | 对应数据 | 说明 |
 | :--- | :--- | :--- |
-| `t0` | `QR_Task.order[0..2]` | 第 1 轮顺序 |
-| `t1` | `QR_Task.color[0..2]` | 第 1 轮颜色 |
-| `t2` | `QR_Task.order[3..5]` | 第 2 轮顺序 |
-| `t3` | `QR_Task.color[3..5]` | 第 2 轮颜色 |
+| `t0` | `QR_Task.color[0..2]` | 第 1 轮颜色（1~6） |
+| `t1` | `QR_Task.order[0..2]` | 第 1 轮放置顺序（1~3） |
+| `t2` | `QR_Task.color[3..5]` | 第 2 轮颜色（1~6） |
+| `t3` | `QR_Task.order[3..5]` | 第 2 轮放置顺序（1~3） |
 
 ---
 

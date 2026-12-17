@@ -89,9 +89,9 @@ void Visual_Data_Unpack(uint8_t *pData, uint16_t size)
     /* 根据功能码分发 */
     switch (pData[1])
     {
-        case 0x01U:     // 二维码顺序
+        case 0x01U:     // 二维码颜色（1~6）
             if (size == 9U)
-                QR_Order_Unpack(pData, size);
+                QR_Color_Unpack(pData, size);
             break;
 
     case 0x02U:     // 物料盘中心坐标
@@ -132,9 +132,9 @@ void Visual_Data_Unpack(uint8_t *pData, uint16_t size)
                 Visual_PutStack_Instruction(pData, size);
             break;
 
-        case 0x08U:     // 二维码颜色
+        case 0x08U:     // 二维码放置顺序（1~3）
             if (size == 9U)
-                QR_Color_Unpack(pData, size);
+                QR_Order_Unpack(pData, size);
             break;
 
         default:

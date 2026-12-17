@@ -62,4 +62,11 @@ void Tower_Grab_Tray(uint8_t order);
 
 void Tower_Put_Ground(uint8_t position);
 
+/* 第二轮码垛放置到第一层物料上方（1左 2中 3右） */
+void Tower_Put_Stack(uint8_t position);
+
+/* 从原料区物料台抓取物料（再可接 Tower_Put_Car(order) 放入车上转盘） */
+void Tower_Grab_Table(void);
+void Tower_Grab_Table_ToCar(uint8_t order);
+
 #endif

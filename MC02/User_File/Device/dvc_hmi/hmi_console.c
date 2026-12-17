@@ -158,21 +158,21 @@ static void HMI_Console_BuildQrString(char *out, size_t out_size)
         return;
     }
 
-    if (QR_Task.order_valid && QR_Task.color_valid)
+    if (QR_Task.color_valid && QR_Task.order_valid)
     {
         /* 12 位全码按 match27 规则分 4 组填入 t0~t3：
-         * t0=order[0..2], t1=color[0..2], t2=order[3..5], t3=color[3..5] */
+         * t0=color[0..2](1~6), t1=order[0..2](1~3), t2=color[3..5](1~6), t3=order[3..5](1~3) */
         snprintf(out, out_size, "%u%u%u+%u%u%u+%u%u%u+%u%u%u",
-                 (unsigned)QR_Task.order[0], (unsigned)QR_Task.order[1], (unsigned)QR_Task.order[2],
                  (unsigned)QR_Task.color[0], (unsigned)QR_Task.color[1], (unsigned)QR_Task.color[2],
-                 (unsigned)QR_Task.order[3], (unsigned)QR_Task.order[4], (unsigned)QR_Task.order[5],
-                 (unsigned)QR_Task.color[3], (unsigned)QR_Task.color[4], (unsigned)QR_Task.color[5]);
+                 (unsigned)QR_Task.order[0], (unsigned)QR_Task.order[1], (unsigned)QR_Task.order[2],
+                 (unsigned)QR_Task.color[3], (unsigned)QR_Task.color[4], (unsigned)QR_Task.color[5],
+                 (unsigned)QR_Task.order[3], (unsigned)QR_Task.order[4], (unsigned)QR_Task.order[5]);
     }
-    else if (QR_Task.order_valid)
+    else if (QR_Task.color_valid)
     {
         snprintf(out, out_size, "%u%u%u+%u%u%u",
-                 (unsigned)QR_Task.order[0], (unsigned)QR_Task.order[1], (unsigned)QR_Task.order[2],
-                 (unsigned)QR_Task.order[3], (unsigned)QR_Task.order[4], (unsigned)QR_Task.order[5]);
+                 (unsigned)QR_Task.color[0], (unsigned)QR_Task.color[1], (unsigned)QR_Task.color[2],
+                 (unsigned)QR_Task.color[3], (unsigned)QR_Task.color[4], (unsigned)QR_Task.color[5]);
     }
     else
     {

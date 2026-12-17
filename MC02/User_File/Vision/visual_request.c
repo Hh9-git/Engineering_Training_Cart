@@ -58,3 +58,8 @@ void Visual_Request_GrabMaterial(uint8_t num)
 {
     Visual_Request_Send(VISUAL_CMD_GRAB_MATERIAL, num);
 }
+
+void Visual_Request_StackingRing(void)
+{
+    Visual_Request_Send(VISUAL_CMD_STACKING_RING, 0x00U);
+}

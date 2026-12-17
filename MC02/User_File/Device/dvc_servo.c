@@ -9,6 +9,7 @@ Servo_t tray  = {0, 270, Set_Tray_Angle};
 
 /* 云台参数 */
 #define GIMBAL_ANGLE_MAX    135
+#define GIMBAL_ZERO_OFFSET  (-5)    /* 云台机械零点软件补偿 (°) */
 #define GIMBAL_INTERVAL     10U
 #define GIMBAL_SPEED_DEG_S  150.0f  /* 云台平均角速度 (°/s)，调快调慢只改这里 */
 #define GIMBAL_MIN_MOVE_MS  80U     /* 小角度最小插值时间 (ms) */
@@ -124,6 +125,10 @@ static void Servo_Motion_Update(
     if (!motion->moving_flag)
         return;
 
+    /* 防止跨任务刚更新 start_tick 时出现无符号下溢 */
+    if ((int32_t)(now - motion->start_tick) < 0)
+        return;
+
     /* 按实际时间计算运动进度 */
     float tau = (float)(now - motion->start_tick)
                 / motion->move_time;
@@ -156,7 +161,7 @@ static void Servo_Motion_Update(
 /* 云台PWM输出 */
 static void Set_Gimbal_PWM(int16_t angle)
 {
-    Servo_SetAngle_270(&htim2, TIM_CHANNEL_3, angle);
+    Servo_SetAngle_270(&htim2, TIM_CHANNEL_3, (int16_t)(angle + GIMBAL_ZERO_OFFSET));
 }
 
 /* 云台周期更新 */

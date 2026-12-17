@@ -10,8 +10,8 @@ void QR_Init(void)
     memset(&QR_Task, 0, sizeof(QR_Task));
 }
 
-// 0x01：二维码数据回传顺序
-void QR_Order_Unpack(uint8_t *pData, uint16_t size)
+// 0x01：二维码回传颜色（6 位，1~6）
+void QR_Color_Unpack(uint8_t *pData, uint16_t size)
 {
     if (pData == NULL ||
         size != 9 ||
@@ -22,13 +22,13 @@ void QR_Order_Unpack(uint8_t *pData, uint16_t size)
         return;
     }
 
-    memcpy(QR_Task.order, &pData[2], 6);
+    memcpy(QR_Task.color, &pData[2], 6);
 
-    QR_Task.order_valid = 1;
+    QR_Task.color_valid = 1;
 }
 
-// 0x08：二维码数据回传颜色
-void QR_Color_Unpack(uint8_t *pData, uint16_t size)
+// 0x08：二维码回传放置顺序（6 位，1~3）
+void QR_Order_Unpack(uint8_t *pData, uint16_t size)
 {
     if (pData == NULL ||
         size != 9 ||
@@ -39,9 +39,9 @@ void QR_Color_Unpack(uint8_t *pData, uint16_t size)
         return;
     }
 
-    memcpy(QR_Task.color, &pData[2], 6);
+    memcpy(QR_Task.order, &pData[2], 6);
 
-    QR_Task.color_valid = 1;
+    QR_Task.order_valid = 1;
 }
 
 uint8_t QR_WaitTaskCode(uint32_t timeout_ms)

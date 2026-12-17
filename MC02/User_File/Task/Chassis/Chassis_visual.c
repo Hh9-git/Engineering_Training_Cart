@@ -12,12 +12,13 @@
 #define CHASSIS_VISUAL_RETRY_PERIOD    500U   /* 等首帧期间重发请求的间隔 (ms) */
 #define CHASSIS_VISUAL_TOL_XY_FINE     3.0f   /* 精校准 XY 像素容限 */
 #define CHASSIS_VISUAL_TOL_XY_COARSE   8.0f   /* 粗校准 XY 像素容限 */
-#define CHASSIS_VISUAL_TOL_Z           2.0f   /* 航向容限 (deg) */
+#define CHASSIS_VISUAL_TOL_Z           0.8f   /* 航向容限 (deg) */
 #define CHASSIS_VISUAL_STABLE_COUNT    10U    /* 连续稳定拍数 */
+#define CHASSIS_VISUAL_LOST_TIMEOUT    300U   /* 丢帧超过 300 ms 立刻刹停，不拿旧坐标瞎冲 */
 #define CHASSIS_VISUAL_ADJUST_TIMEOUT  8000U  /* 微调总超时 (ms) */
 
-/* 像素误差 -> 车体速度方向符号（实测：物料+Y时rx_x变小 -> VY取负；物料+X时rx_y变大 -> VX取正） */
-#define CHASSIS_VISUAL_SIGN_VX         (1.0f)
+/* 像素误差 -> 车体速度方向符号 */
+#define CHASSIS_VISUAL_SIGN_VX         (-1.0f)
 #define CHASSIS_VISUAL_SIGN_VY         (-1.0f)
 
 /* ==================== 内部状态 ==================== */
@@ -30,8 +31,10 @@ static int      visual_target_y    = 0;
 static int      visual_target_z    = 0;
 static uint32_t visual_start_tick  = 0U;
 static uint32_t visual_adjust_tick = 0U;
+static uint32_t visual_last_rx_tick = 0U;
 static uint8_t  visual_stable_cnt  = 0U;
 static volatile uint32_t visual_request_seq = 0U;
+static uint32_t visual_last_seq    = 0U;
 
 /* 便于调试观察最近一次视觉误差 */
 static float visual_devx = 0.0f;
@@ -61,6 +64,7 @@ static void Visual_SendRequest(uint8_t target)
         case CHASSIS_VISUAL_MATERIAL_TRAY:  Visual_Request_MaterialTray();            break;
         case CHASSIS_VISUAL_COLOR_RING:
         case CHASSIS_VISUAL_RING_CALIB:     Visual_Request_ColorRing();               break;
+        case CHASSIS_VISUAL_STACKING_RING:  Visual_Request_StackingRing();            break;
         case CHASSIS_VISUAL_MATERIAL_BLOCK: Visual_Request_Material(visual_block_color); break;
         default: break;
     }
@@ -188,9 +192,13 @@ void Chassis_Visual_Update(void)
 {
     if (visual_state == CHASSIS_VISUAL_WAIT_DATA)
     {
-        if (Visual_GetSeq(visual_target) != visual_request_seq)
+        uint32_t seq = Visual_GetSeq(visual_target);
+        if (seq != visual_request_seq)
         {
-            visual_adjust_tick = HAL_GetTick();
+            uint32_t now       = HAL_GetTick();
+            visual_adjust_tick = now;
+            visual_last_rx_tick = now;
+            visual_last_seq    = seq;
             visual_stable_cnt  = 0U;
             visual_state       = CHASSIS_VISUAL_ADJUSTING;
             return;
@@ -205,6 +213,23 @@ void Chassis_Visual_Update(void)
     }
     else if (visual_state == CHASSIS_VISUAL_ADJUSTING)
     {
+        uint32_t now = HAL_GetTick();
+        uint32_t seq = Visual_GetSeq(visual_target);
+        if (seq != visual_last_seq)
+        {
+            visual_last_seq     = seq;
+            visual_last_rx_tick = now;
+        }
+
+        /* 丢帧/目标移出视野超过 300 ms：立刻刹停，不拿旧坐标继续走 */
+        if ((now - visual_last_rx_tick) >= CHASSIS_VISUAL_LOST_TIMEOUT)
+        {
+            visual_stable_cnt = 0U;
+            Chassis_Control_SetVisualVel(0.0f, 0.0f, 0.0f);
+            if ((now - visual_adjust_tick) >= CHASSIS_VISUAL_ADJUST_TIMEOUT)
+                Visual_Finish(CHASSIS_VISUAL_ERROR);
+            return;
+        }
         float tol_xy = (visual_target == CHASSIS_VISUAL_RING_CALIB)
                        ? CHASSIS_VISUAL_TOL_XY_COARSE
                        : CHASSIS_VISUAL_TOL_XY_FINE;
@@ -230,6 +255,6 @@ void Chassis_Visual_Update(void)
 
         Chassis_Control_SetVisualVel(Visual_Clamp(0.3f * visual_devx, 25.0f),
                                      Visual_Clamp(0.3f * visual_devy, 25.0f),
-                                     Visual_Clamp(1.0f * visual_devz, 15.0f));
+                                     Visual_Clamp(1.8f * visual_devz, 18.0f));
     }
 }

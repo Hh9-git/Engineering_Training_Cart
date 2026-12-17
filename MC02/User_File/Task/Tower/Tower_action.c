@@ -29,7 +29,7 @@ void Tower_Claw_on(void)
 
 void Tower_Claw_off(void)
 {
-    Tower_SetClaw_Angle(90);  // 闭关
+    Tower_SetClaw_Angle(90);  // 闭合
 }
 
 
@@ -126,9 +126,9 @@ void Tower_Action_Run(void)
                 break;
 
             case TOWER_ACTION_IDENTIFY:
-                /* 识别姿态 */
+                /* 识别姿态（从 -125° 回 0° 约 850ms，留足 1000ms） */
                 Tower_Identify_Posture();
-                action_duration_ms = 800U;
+                action_duration_ms = 1000U;
                 action_start_tick = HAL_GetTick();
                 current_step = ACTION_STEP_MOVE;
                 break;
@@ -198,7 +198,7 @@ void Tower_Identify_Posture(void)
     Tower_Claw_on();
 
     /* 塔吊机构移动到识别位置 */
-    Tower_Target_Update(0, 130, 5);
+    Tower_Target_Update(0, 130, 120);
 }
 
 
@@ -250,9 +250,9 @@ void Tower_Grab_Ground(uint8_t position)
     Tower_Claw_off();
     osDelay(1000);
 
-     /*5上升到转移高度 */
+    /* 5. 上升到转移高度（留足抬升时间，防止云台提前转向撞车架） */
     Tower_Target_Update(yaw, 140, telescope);
-    osDelay(100);
+    osDelay(1000);
 
 
 }
@@ -274,17 +274,17 @@ void Tower_Put_Ground(uint8_t position)
     {
         case 1:  // 左侧
             yaw = 45;
-            telescope = 70;
+            telescope = 100;
             break;
 
         case 2:  // 中间
             yaw = 0;
-            telescope = 0;
+            telescope = 25;
             break;
 
         case 3:  // 右侧
-            yaw = -45;
-            telescope = 70;
+            yaw = -42;
+            telescope = 85;
             break;
 
         default:
@@ -296,7 +296,7 @@ void Tower_Put_Ground(uint8_t position)
     osDelay(1800);
 
     /* 3. 下降到放置高度 */
-    Tower_Target_Update(yaw, 35, telescope);
+    Tower_Target_Update(yaw, 20, telescope);
     osDelay(1000);
 
     /* 4. 打开夹爪，释放物料 */
@@ -306,8 +306,56 @@ void Tower_Put_Ground(uint8_t position)
     /* 5. 抬升到安全高度 */
     Tower_Target_Update(yaw, 140, telescope);
     osDelay(1000);
+}
 
+/* 第二轮码垛放置高度（按实车第一层物料高度微调） */
+#define STACK_PUT_LIFT  75
 
+/**
+ * @brief 第二轮码垛：将物料放置到地面第一层物料正上方
+ * @param position 1左侧，2中间，3右侧
+ */
+void Tower_Put_Stack(uint8_t position)
+{
+    int16_t yaw;
+    int16_t telescope;
+
+    switch (position)
+    {
+        case 1:  // 左侧
+            yaw = 45;
+            telescope = 100;
+            break;
+
+        case 2:  // 中间
+            yaw = 0;
+            telescope = 25;
+            break;
+
+        case 3:  // 右侧
+            yaw = -42;
+            telescope = 80;
+            break;
+
+        default:
+            return;
+    }
+
+    /* 1. 移动到目标正上方安全高度 */
+    Tower_Target_Update(yaw, 140, telescope);
+    osDelay(1800);
+
+    /* 2. 下降到码垛高度 */
+    Tower_Target_Update(yaw, STACK_PUT_LIFT, telescope);
+    osDelay(800);
+
+    /* 3. 打开夹爪，轻放物料 */
+    Tower_Claw_on();
+    osDelay(500);
+
+    /* 4. 抬升回安全高度 */
+    Tower_Target_Update(yaw, 140, telescope);
+    osDelay(800);
 }
 
 /**
@@ -336,14 +384,21 @@ void Tower_Put_Car(uint8_t order)
     osDelay(1000);
 
 
-   /* 5. 抬升到安全高度（云台从上一位置转到 -125° 最多 170°） */
-    Tower_Target_Update(-125, 140, 45);
+    /* 2. 移到托盘正上方（云台从上一位置转到 -125° 最多 170°） */
+    Tower_Target_Update(-125, 140, 40);
     osDelay(1800);
 
+    /* 3. 下降到托盘放置高度 */
+    Tower_Target_Update(-125, 115, 40);
+    osDelay(600);
 
-    /* 3. 打开夹爪，释放物料 */
+    /* 4. 打开夹爪，释放物料 */
     Tower_Claw_on();
-    osDelay(1000);
+    osDelay(500);
+
+    /* 5. 抬升回安全高度，避免云台转走时碰倒物料 */
+    Tower_Target_Update(-125, 140, 40);
+    osDelay(600);
 
 }
 
@@ -404,6 +459,44 @@ void Tower_Grab_Tray(uint8_t order)
     osDelay(1000);
 }
 
+
+/* 原料区物料台抓取参数（按实车高度与伸出长度微调） */
+#define TABLE_GRAB_YAW         0
+#define TABLE_GRAB_TELESCOPE   30
+#define TABLE_GRAB_LIFT        95
+#define TABLE_SAFE_LIFT        140
+
+/**
+ * @brief 从原料区物料台抓取物料
+ */
+void Tower_Grab_Table(void)
+{
+    /* 1. 打开夹爪并移到物料台正上方 */
+    Tower_Claw_on();
+    Tower_Target_Update(TABLE_GRAB_YAW, TABLE_SAFE_LIFT, TABLE_GRAB_TELESCOPE);
+    osDelay(1000);
+
+    /* 2. 下降到物料台抓取高度 */
+    Tower_Target_Update(TABLE_GRAB_YAW, TABLE_GRAB_LIFT, TABLE_GRAB_TELESCOPE);
+    osDelay(800);
+
+    /* 3. 闭合夹爪夹紧物料 */
+    Tower_Claw_off();
+    osDelay(600);
+
+    /* 4. 抬升到安全转移高度 */
+    Tower_Target_Update(TABLE_GRAB_YAW, TABLE_SAFE_LIFT, TABLE_GRAB_TELESCOPE);
+    osDelay(800);
+}
+
+/**
+ * @brief 从物料台抓取物料并放入车上转盘指定槽位 (1~3)
+ */
+void Tower_Grab_Table_ToCar(uint8_t order)
+{
+    Tower_Grab_Table();
+    Tower_Put_Car(order);
+}
 
 //摄像头画面中的目标中心点（320, 230）对应的坐标
 #define center_x 320

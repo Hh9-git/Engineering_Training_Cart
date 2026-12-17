@@ -11,7 +11,8 @@ typedef enum
     VISUAL_CMD_MATERIAL         = 0x03U,
     VISUAL_CMD_COLOR_RING       = 0x04U,
     VISUAL_CMD_PLACE_MATERIAL   = 0x05U,
-    VISUAL_CMD_GRAB_MATERIAL    = 0x06U
+    VISUAL_CMD_GRAB_MATERIAL    = 0x06U,
+    VISUAL_CMD_STACKING_RING    = 0x07U
 } Visual_RequestCmd_e;
 
 void Visual_Request_Send(Visual_RequestCmd_e cmd, uint8_t target);
@@ -23,5 +24,6 @@ void Visual_Request_Material(uint8_t color);
 void Visual_Request_ColorRing(void);
 void Visual_Request_PlaceMaterial(void);
 void Visual_Request_GrabMaterial(uint8_t num);
+void Visual_Request_StackingRing(void);
 
 #endif

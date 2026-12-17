@@ -8,11 +8,11 @@
 static Tower_Motor_Target_t lift_target = {0};
 static Tower_Motor_Target_t telescope_target = {0};
 
-static int16_t claw_target_angle = 0;
-static uint8_t claw_update_flag = 0;
+static volatile int16_t claw_target_angle = 0;
+static volatile uint8_t claw_update_flag = 0;
 
-static int16_t tray_target_angle = 0;
-static uint8_t tray_update_flag = 0;
+static volatile int16_t tray_target_angle = 0;
+static volatile uint8_t tray_update_flag = 0;
 
 
 static bool Tower_Update_Lift(void);

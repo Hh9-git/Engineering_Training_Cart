@@ -23,15 +23,18 @@ import serial
 
 # ==================== 硬件与运行配置 ====================
 
-SERIAL_PORT = "COM3"        # Windows: "COMx"; Linux/香橙派/树莓派: "/dev/ttyUSB0" 或 "/dev/ttyAMA0"
-BAUD_RATE   = 921600
-CAM_INDEX   = 0             # C100 相机索引
-FRAME_W     = 800
-FRAME_H     = 600
-TARGET_X    = 400           # 与 Main_task.c 视觉目标中心一致
-TARGET_Y    = 300
-TX_HZ       = 30.0          # 坐标回传频率 (Hz)
-SHOW_WINDOW = True          # 无桌面环境(SSH)时改为 False
+SERIAL_PORT      = "COM3"   # Windows: "COMx"; Linux: "/dev/ttyUSB0" 或 "/dev/ttyAMA0"
+BAUD_RATE        = 921600
+CAM_MAIN_INDEX   = 0        # C100 相机索引（识别物料 / 物料盘 / 色环）
+CAM_QR_INDEX     = 1        # 花雀相机索引（专门识别二维码）
+FRAME_W          = 800
+FRAME_H          = 600
+QR_FRAME_W       = 640
+QR_FRAME_H       = 480
+TARGET_X         = 400      # 与 Main_task.c 视觉目标中心一致
+TARGET_Y         = 300
+TX_HZ            = 30.0     # 坐标回传频率 (Hz)
+SHOW_WINDOW      = True     # 无桌面环境(SSH)时改为 False
 
 # ==================== 颜色枚举（与 visual_unpack.h 一致） ====================
 
@@ -206,9 +209,21 @@ def parse_qr_12digits(text: str):
 
 def main():
     link = VisionLink(SERIAL_PORT, BAUD_RATE)
-    cap = cv2.VideoCapture(CAM_INDEX)
-    cap.set(cv2.CAP_PROP_FRAME_WIDTH, FRAME_W)
-    cap.set(cv2.CAP_PROP_FRAME_HEIGHT, FRAME_H)
+
+    # 1. C100 主相机（物料 / 物料盘 / 色环）
+    cap_main = cv2.VideoCapture(CAM_MAIN_INDEX)
+    cap_main.set(cv2.CAP_PROP_FRAME_WIDTH, FRAME_W)
+    cap_main.set(cv2.CAP_PROP_FRAME_HEIGHT, FRAME_H)
+
+    # 2. 花雀二维码相机（未接入时自动回退到主相机，防止崩溃）
+    cap_qr = cv2.VideoCapture(CAM_QR_INDEX)
+    if cap_qr.isOpened():
+        cap_qr.set(cv2.CAP_PROP_FRAME_WIDTH, QR_FRAME_W)
+        cap_qr.set(cv2.CAP_PROP_FRAME_HEIGHT, QR_FRAME_H)
+    else:
+        print(f"[WARN] 花雀相机(index={CAM_QR_INDEX})未打开，扫码模式将临时回退到 C100")
+        cap_qr.release()
+        cap_qr = None
 
     qr_detector = cv2.QRCodeDetector()
     mode = CMD_IDLE
@@ -217,7 +232,7 @@ def main():
     last_tx = 0.0
     qr_sent = False
 
-    print(f"[HOST] Started on {SERIAL_PORT} @ {BAUD_RATE}, cam={CAM_INDEX} ({FRAME_W}x{FRAME_H})")
+    print(f"[HOST] Started on {SERIAL_PORT} @ {BAUD_RATE}, C100={CAM_MAIN_INDEX}, QR={CAM_QR_INDEX}")
     print("[HOST] Hotkeys: 0=IDLE  1=QR  2=TRAY  3=YELLOW  4=RING  ESC=QUIT")
 
     try:
@@ -231,8 +246,9 @@ def main():
                     qr_sent = False
                 print(f"[STM32] cmd=0x{cmd:02X}, target={target}")
 
-            # 2. 采集图像
-            ret, frame = cap.read()
+            # 2. 按模式选相机取流：扫码用花雀，其余用 C100
+            active_cap = cap_qr if (mode == CMD_QR_CODE and cap_qr is not None) else cap_main
+            ret, frame = active_cap.read()
             if not ret:
                 time.sleep(0.005)
                 continue
@@ -312,7 +328,9 @@ def main():
                 elif key == ord("4"):
                     mode = CMD_COLOR_RING
     finally:
-        cap.release()
+        cap_main.release()
+        if cap_qr is not None:
+            cap_qr.release()
         link.close()
         cv2.destroyAllWindows()
 
