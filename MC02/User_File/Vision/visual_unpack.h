@@ -59,6 +59,7 @@ extern uint8_t color_task[TASK_COLOR_NUM];
 
 extern volatile uint32_t visual_tray_seq;
 extern volatile uint32_t visual_ring_seq;
+extern volatile uint32_t visual_block_seq;
 /* ==================== 接口函数 ==================== */
 
 /* 视觉模块初始化 */

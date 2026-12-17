@@ -5,6 +5,7 @@
 #include "Chassis_visual.h"
 #include "Tower_action.h"
 #include "QR.h"
+#include "visual_unpack.h"
 #include "hmi_console.h"
 #include "bsp_buzzer.h"
 
@@ -25,7 +26,7 @@ static void Main_RunRound(uint8_t round)
     // Tower_Action_Start(TOWER_ACTION_IDENTIFY);
     Chassis_Go_Pos(-1050, 1900, 90);
     // Tower_Action_Wait();
-    // Chassis_Visual_CalibAndSync(CHASSIS_VISUAL_MATERIAL_TRAY, 320, 230, 90, -1050, 1900, 90);
+    // Chassis_Visual_CalibAndSync(CHASSIS_VISUAL_MATERIAL_TRAY, 400, 300, 90, -1050, 1900, 90);
 
     /* 粗加工区 */
     // Tower_Action_Start(TOWER_ACTION_MOVE);
@@ -34,7 +35,7 @@ static void Main_RunRound(uint8_t round)
     // Tower_Action_Start(TOWER_ACTION_IDENTIFY);
     Chassis_Go_Pos(-1050, 200, -90);
     // Tower_Action_Wait();
-    // Chassis_Visual_CalibAndSync(CHASSIS_VISUAL_COLOR_RING, 320, 230, 0, -1050, 200, -90);
+    // Chassis_Visual_CalibAndSync(CHASSIS_VISUAL_COLOR_RING, 400, 300, -90, -1050, 200, -90);
 
     /* 暂存区 */
     // Tower_Action_Start(TOWER_ACTION_MOVE);
@@ -43,14 +44,15 @@ static void Main_RunRound(uint8_t round)
     // Tower_Action_Start(TOWER_ACTION_IDENTIFY);
     Chassis_Go_Pos(-1900, 1065, 180);
     // Tower_Action_Wait();
-    // Chassis_Visual_CalibAndSync(CHASSIS_VISUAL_COLOR_RING, 320, 230, 0, -1900, 1065, 180);
+    // Chassis_Visual_CalibAndSync(CHASSIS_VISUAL_COLOR_RING, 400, 300, 180, -1900, 1065, 180);
 }
 
 static void Main_Execute(void)
 {
-    /* 单测视觉闭环微调：等 OPS 就绪后，测试色环对准 (320, 230, 0°) */
+    /* 单测黄色物料视觉闭环微调：等 OPS 就绪后请求黄色物料 (COLOR_YELLOW=1) 对准 (400, 300, 0°) */
     Chassis_Odometry_WaitReady();
-    Chassis_Visual_Go(CHASSIS_VISUAL_COLOR_RING, 320, 230, 0, 0U);
+    Chassis_Visual_SetBlockColor(COLOR_YELLOW);
+    Chassis_Visual_Go(CHASSIS_VISUAL_MATERIAL_BLOCK, 400, 300, 0, 0U);
 
     /* ---------- 跑图主流程（联调完扫码后取消注释） ---------- */
     // Chassis_Odometry_WaitReady();

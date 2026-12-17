@@ -22,6 +22,7 @@ volatile uint8_t visual_rx_last_data[32];
 
 volatile uint32_t visual_tray_seq = 0U;
 volatile uint32_t visual_ring_seq = 0U;
+volatile uint32_t visual_block_seq = 0U;
 
 /**
  * @brief 视觉模块初始化
@@ -103,7 +104,10 @@ void Visual_Data_Unpack(uint8_t *pData, uint16_t size)
 
         case 0x03U:     // 物料坐标
             if (size == 8U)
+            {
                 Visual_BlockPosition_Instruction(pData, size);
+                visual_block_seq++;
+            }
             break;
 
         case 0x04U:     // 抓取位置

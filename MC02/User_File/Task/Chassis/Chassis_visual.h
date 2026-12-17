@@ -8,10 +8,11 @@
 
 typedef enum
 {
-    CHASSIS_VISUAL_MATERIAL_TRAY = 1U,  // 物料盘
-    CHASSIS_VISUAL_COLOR_RING    = 2U,  // 色环
-    CHASSIS_VISUAL_STACKING_RING = 3U,  // 码垛时色环
-    CHASSIS_VISUAL_RING_CALIB    = 4U   // 色环粗校准
+    CHASSIS_VISUAL_MATERIAL_TRAY  = 1U,  // 物料盘
+    CHASSIS_VISUAL_COLOR_RING     = 2U,  // 色环
+    CHASSIS_VISUAL_STACKING_RING  = 3U,  // 码垛时色环
+    CHASSIS_VISUAL_RING_CALIB     = 4U,  // 色环粗校准
+    CHASSIS_VISUAL_MATERIAL_BLOCK = 5U   // 单色物料块（配合 Chassis_Visual_SetBlockColor）
 } Chassis_Visual_Target_e;
 
 /* ======================== 视觉定位状态 ======================== */
@@ -29,6 +30,9 @@ typedef enum
 
 /* 视觉定位模块初始化 */
 void Chassis_Visual_Init(void);
+
+/* 设置 CHASSIS_VISUAL_MATERIAL_BLOCK 模式下追踪的物料颜色（Visual_Color 枚举，0~5） */
+void Chassis_Visual_SetBlockColor(uint8_t color);
 
 /* 启动视觉定位（非阻塞） */
 void Chassis_Visual_Start(uint8_t target,
