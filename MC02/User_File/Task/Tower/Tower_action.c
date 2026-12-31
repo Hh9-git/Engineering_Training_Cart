@@ -22,6 +22,10 @@ void Tower_Target_Update(int16_t yaw,
 
 
 
+/* 夹爪开合等待时间 (ms) */
+#define CLAW_OPEN_MS    500U
+#define CLAW_CLOSE_MS   600U
+
 void Tower_Claw_on(void)
 {
     Tower_SetClaw_Angle(0);  // 打开
@@ -214,43 +218,39 @@ void Tower_Grab_Ground(uint8_t position)
 
     switch (position)
     {
-        case 1:  // 左侧：物料3
+        case 1:  // 左侧
             yaw = 45;
-            telescope = 60;
+            telescope = 100;
             break;
 
-        case 2:  // 中间：物料2
+        case 2:  // 中间
             yaw = 0;
-            telescope = 0;
+            telescope = 25;
             break;
 
-        case 3:  // 右侧：物料1
-            yaw = -45;
-            telescope = 60;
+        case 3:  // 右侧
+            yaw = -42;
+            telescope = 85;
             break;
 
         default:
             return;
     }
 
-    /* 1. 打开夹爪 */
+    /* 1. 开爪与移到物料上方 */
     Tower_Claw_on();
-    osDelay(500);
-
-    /* 2. 移动到物料上方
-     *    云台 100°/s，最坏情况从 -125° 转到 +45°（170°）要 1.7s */
     Tower_Target_Update(yaw, 140, telescope);
     osDelay(1800);
 
-    /* 3. 下降到抓取高度 */
-    Tower_Target_Update(yaw, 35, telescope);
-    osDelay(1500);
+    /* 2. 下降到抓取高度 */
+    Tower_Target_Update(yaw, 20, telescope);
+    osDelay(1200);
 
-    /* 4. 闭合夹爪 */
+    /* 3. 闭合夹爪 */
     Tower_Claw_off();
     osDelay(1000);
 
-    /* 5. 上升到转移高度（留足抬升时间，防止云台提前转向撞车架） */
+    /* 4. 上升到转移高度（留足抬升时间，防止云台提前转向撞车架） */
     Tower_Target_Update(yaw, 140, telescope);
     osDelay(1000);
 
@@ -301,7 +301,7 @@ void Tower_Put_Ground(uint8_t position)
 
     /* 4. 打开夹爪，释放物料 */
     Tower_Claw_on();
-    osDelay(500);
+    osDelay(CLAW_OPEN_MS);
 
     /* 5. 抬升到安全高度 */
     Tower_Target_Update(yaw, 140, telescope);
@@ -351,11 +351,32 @@ void Tower_Put_Stack(uint8_t position)
 
     /* 3. 打开夹爪，轻放物料 */
     Tower_Claw_on();
-    osDelay(500);
+    osDelay(CLAW_OPEN_MS);
 
     /* 4. 抬升回安全高度 */
     Tower_Target_Update(yaw, 140, telescope);
     osDelay(800);
+}
+
+/**
+ * @brief 非阻塞预转车上托盘到指定槽位（1~3）
+ */
+void Tower_Tray_SetSlot(uint8_t order)
+{
+    switch (order)
+    {
+        case 1:
+            Tower_SetTray_Angle(135);
+            break;
+        case 2:
+            Tower_SetTray_Angle(0);
+            break;
+        case 3:
+            Tower_SetTray_Angle(-110);
+            break;
+        default:
+            break;
+    }
 }
 
 /**
@@ -367,39 +388,22 @@ void Tower_Put_Car(uint8_t order)
     if (order < 1 || order > 3)
         return;
 
-    switch (order)
-    {
-        case 1:
-            Tower_SetTray_Angle(135);
-            break;
-        case 2: 
-            Tower_SetTray_Angle(0);
-            break;
-        case 3:
-            Tower_SetTray_Angle(-110);
-            break;
-        default:
-            break;
-    }    
-    osDelay(1000);
-
-
-    /* 2. 移到托盘正上方（云台从上一位置转到 -125° 最多 170°） */
+    /* 1. 托盘旋转与云台移到托盘上方并行执行，省去串行等待 */
+    Tower_Tray_SetSlot(order);
     Tower_Target_Update(-125, 140, 40);
     osDelay(1800);
 
-    /* 3. 下降到托盘放置高度 */
+    /* 2. 下降到托盘放置高度 */
     Tower_Target_Update(-125, 115, 40);
     osDelay(600);
 
-    /* 4. 打开夹爪，释放物料 */
+    /* 3. 打开夹爪，释放物料 */
     Tower_Claw_on();
-    osDelay(500);
+    osDelay(CLAW_OPEN_MS);
 
-    /* 5. 抬升回安全高度，避免云台转走时碰倒物料 */
+    /* 4. 抬升回安全高度，避免云台转走时碰倒物料 */
     Tower_Target_Update(-125, 140, 40);
     osDelay(600);
-
 }
 
 
@@ -411,50 +415,22 @@ void Tower_Grab_Tray(uint8_t order)
 {
     if (order < 1 || order > 3)
         return;
-    
-        /* 2. 打开夹爪 */
+
+    /* 1. 开爪、转盘到位、云台移到托盘上方并行 */
     Tower_Claw_on();
-    osDelay(100);
+    Tower_Tray_SetSlot(order);
+    Tower_Target_Update(-125, 140, 40);
+    osDelay(1800);
 
-        osDelay(1000);
-    /* 3. 移动到转盘物料抓取位置 */
-    Tower_Target_Update(-125, 140, 40);  // 暂定位置
-    //  /* 5. 抬升到安全高度 */
-    // Tower_Target_Update(-125, 140, 60);
-    osDelay(1000);
-
-   
-    /* 1. 转盘转到对应物料位置 */
-    switch (order)
-    {
-        case 1:
-            Tower_SetTray_Angle(135);
-            break;
-
-        case 2:
-            Tower_SetTray_Angle(0);
-            break;
-
-        case 3:
-            Tower_SetTray_Angle(-110);
-            break;
-
-        default:
-            return;
-    }
-
-    osDelay(1000);
-
-
-      /* 3. 移动到转盘物料抓取位置 */
-    Tower_Target_Update(-125, 110, 40);  // 暂定位置
+    /* 2. 下降到托盘抓取高度 */
+    Tower_Target_Update(-125, 110, 40);
     osDelay(800);
 
-    /* 4. 闭合夹爪，抓取物料 */
+    /* 3. 闭合夹爪，抓取物料 */
     Tower_Claw_off();
     osDelay(1000);
 
-    /* 5. 抬升到安全高度 */
+    /* 4. 抬升到安全高度 */
     Tower_Target_Update(-125, 140, 50);
     osDelay(1000);
 }
@@ -482,7 +458,7 @@ void Tower_Grab_Table(void)
 
     /* 3. 闭合夹爪夹紧物料 */
     Tower_Claw_off();
-    osDelay(600);
+    osDelay(CLAW_CLOSE_MS);
 
     /* 4. 抬升到安全转移高度 */
     Tower_Target_Update(TABLE_GRAB_YAW, TABLE_SAFE_LIFT, TABLE_GRAB_TELESCOPE);
@@ -494,6 +470,7 @@ void Tower_Grab_Table(void)
  */
 void Tower_Grab_Table_ToCar(uint8_t order)
 {
+    Tower_Tray_SetSlot(order);  /* 抓取前先提前转好托盘 */
     Tower_Grab_Table();
     Tower_Put_Car(order);
 }

@@ -40,6 +40,7 @@ void Set_Claw_Angle(int16_t angle);
 void Set_Gimbal_Angle(int16_t angle);
 void Servo_Gimbal_Update(void);
 uint8_t Servo_Gimbal_IsMoving(void);
+float Servo_Gimbal_GetAngle(void);
 // 转盘舵机：270°
 void Set_Tray_Angle(int16_t angle);
 

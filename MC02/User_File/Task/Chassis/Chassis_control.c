@@ -429,16 +429,17 @@ void Chassis_SetVel(float Vx, float Vy)
 
 void Chassis_SetPos(float Px, float Py, float Yaw)
 {
-    move_distance_x = fabsf(Px - chassis.Px);
-    move_distance_y = fabsf(Py - chassis.Py);
-
-    chassis.position_near = 0U;
-    chassis.position_reached = 0U;
-    position_stable_count = 0U;
-
+    /* 先更新目标，再清零标志，防止高优先级 Chassis_Task 抢占误判提前到位 */
     chassis.setPx = Px;
     chassis.setPy = Py;
     chassis.setYaw = Yaw;
+
+    move_distance_x = fabsf(Px - chassis.Px);
+    move_distance_y = fabsf(Py - chassis.Py);
+
+    position_stable_count = 0U;
+    chassis.position_near = 0U;
+    chassis.position_reached = 0U;
 
     chassis.ctrlMode = POSITION_MODE;
 

@@ -46,6 +46,26 @@ void Tower_SetGimbal_Angle(int16_t angle)
     Set_Gimbal_Angle(angle);
 }
 
+/* 获取云台当前实时角度 (°) */
+float Tower_GetGimbal_Angle(void)
+{
+    return Servo_Gimbal_GetAngle();
+}
+
+/* 获取升降机构当前实时高度 (mm)：由 ID5 步进电机 S_CPOS 换算（dir=1 上行，65536=360°=3200脉冲） */
+float Tower_GetLift_Mm(void)
+{
+    float pulses = -(float)Emm_GetPosRaw(5U) * (3200.0f / 65536.0f);
+    return pulses / LIFT_PULSE_PER_MM;
+}
+
+/* 获取伸缩机构当前实时伸出距离 (mm)：由 ID6 步进电机 S_CPOS 换算（dir=0 伸出） */
+float Tower_GetTelescope_Mm(void)
+{
+    float pulses = (float)Emm_GetPosRaw(6U) * (3200.0f / 65536.0f);
+    return pulses / TELESCOPE_PULSE_PER_MM;
+}
+
 // 升降机构绝对位置控制：只保存目标参数
 void Tower_SetLift_Pos(int16_t target_pos,
                        uint16_t speed,

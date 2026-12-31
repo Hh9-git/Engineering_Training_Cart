@@ -56,6 +56,9 @@ void Tower_Move_Posture(void);
 /* 地面抓取物料 */
 void Tower_Grab_Ground(uint8_t position);
 
+/* 非阻塞预转车上托盘到 1~3 号槽位（可提前与抓取/云台旋转并行执行） */
+void Tower_Tray_SetSlot(uint8_t order);
+
 void Tower_Put_Car(uint8_t order);
 
 void Tower_Grab_Tray(uint8_t order);

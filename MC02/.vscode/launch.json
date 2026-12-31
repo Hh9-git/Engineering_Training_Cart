@@ -7,7 +7,7 @@
             "type": "cortex-debug",
             "request": "launch",
             "cwd": "${workspaceFolder}",
-            "executable": "${workspaceFolder}/build/Debug/MC02.elf",
+            "executable": "${workspaceFolder}/build/Debug/ET_Cart.elf",
             "serverpath": "openocd",
             "servertype": "openocd",
             "configFiles": [
@@ -23,7 +23,7 @@
             "type": "cortex-debug",
             "request": "launch",
             "cwd": "${workspaceFolder}",
-            "executable": "${workspaceFolder}/build/Debug/MC02.elf",
+            "executable": "${workspaceFolder}/build/Debug/ET_Cart.elf",
             "serverpath": "openocd",
             "servertype": "openocd",
             "configFiles": [

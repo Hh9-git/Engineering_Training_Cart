@@ -41,5 +41,10 @@ void Tower_SetTelescope_Pos(int16_t target_pos,
                             uint16_t speed,
                             uint8_t acc);
 
+/* 塔吊实时状态查询（云台角度°、升降高度mm、伸缩距离mm） */
+float Tower_GetGimbal_Angle(void);
+float Tower_GetLift_Mm(void);
+float Tower_GetTelescope_Mm(void);
+
 
 #endif

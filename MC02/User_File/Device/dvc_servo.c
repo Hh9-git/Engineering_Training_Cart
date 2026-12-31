@@ -185,6 +185,12 @@ uint8_t Servo_Gimbal_IsMoving(void)
     return gimbal_motion.moving_flag;
 }
 
+/* 获取云台当前实时插值角度 (°) */
+float Servo_Gimbal_GetAngle(void)
+{
+    return gimbal_motion.current_angle;
+}
+
 
 /* ==================== 转盘舵机 ==================== */
 

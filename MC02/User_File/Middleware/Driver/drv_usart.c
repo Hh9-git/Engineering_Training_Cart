@@ -2,6 +2,8 @@
 #include "drv_usart.h"
 #include "dvc_ops.h"
 #include "dvc_hmi.h"
+#include "dvc_hc04.h"
+#include "Debug_task.h"
 
 
 
@@ -138,10 +140,14 @@ void HAL_UART_RxCpltCallback(UART_HandleTypeDef *huart)
         return;
     }
 
-    /* HMI：UART7 单字节中断接收 */
+    /* UART7 单字节中断接收：蓝牙手柄 / HMI 串口屏二选一 */
     if (huart->Instance == UART7)
     {
+#if DEBUG_USE_BLUETOOTH
+        HC04_OnRxComplete();
+#else
         HMI_OnRxComplete();
+#endif
         return;
     }
 
@@ -172,10 +178,14 @@ void HAL_UART_ErrorCallback(UART_HandleTypeDef *huart)
         OPS_OnUartError();
         return;
     }
-    /* HMI：UART7 */
+    /* UART7：蓝牙手柄 / HMI 串口屏 */
     if (huart->Instance == UART7)
     {
+#if DEBUG_USE_BLUETOOTH
+        HC04_OnUartError();
+#else
         HMI_OnUartError(huart->ErrorCode);
+#endif
         return;
     }
 
